@@ -29,6 +29,7 @@ The simulation, saves and building plans still use whole blocks. Only drawing hi
 
 - `src/sim/streets.js` plans and lays each town's streets. `v.streets` (grid lines and edges) is saved; `W.way` (tile kind: carriageway, pavement, crossing) and `W.plot` (tiles kept free) are rebuilt from it by `chart`. `modernise` gives older saves their streets on loading.
 - `src/render/traffic.js` turns the streets into lanes and drives on them: right-hand traffic, one vehicle at a time in a junction, braking for `v.feet` (people on or about to step on the road). It also draws paint, kerbs, signals and park furniture (`plan.props`). Traffic is only for show and is not saved.
+- `src/render/motion.js` blurs by camera movement, worked out from depth and the last frame's view. It switches itself off while the camera rests and on sudden jumps.
 - `src/render/rig.js`: joints and rounded shapes. `people.js`: poses, clothes by land and age. `animals.js`: species and gaits. Stride follows the distance really travelled, so feet do not slide.
 - `src/sim/lands.js`: the six homelands, their climate and building styles. `blueprint(role, age, seed, rot, land)` uses them.
 

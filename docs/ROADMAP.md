@@ -1,5 +1,9 @@
 # Where things stand
 
+## New in 0.13.0
+
+- Cinematic motion blur when the camera pans, turns or zooms. Near things streak more than far ones, whoever the camera follows stays sharp, and it looks the same at any frame rate. Settings has Off, Soft, Cinematic and Strong.
+
 ## New in 0.12.0
 
 - Real streets. From the coach age, towns lay out proper streets: two lanes, kerbs, pavements and lamps. Cars bring asphalt, lane lines, zebra crossings and traffic lights. Older saves get their streets on loading.

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { ScenePass } from './air.js';
+import { MotionPass, SHUTTER } from './motion.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -41,11 +42,12 @@ export class Stage {
     const cyl = (r0, r1, h, y, m) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 128), m); q.position.y = y; q.receiveShadow = true; this.base.add(q); };
     cyl(1.014, 1.02, 2.2, BASE - 1.1, wood); cyl(1.024, 1.024, 0.5, BASE - 0.2, brass); cyl(1.04, 1.06, 3.4, BASE - 3.9, dark); cyl(1.066, 1.066, 0.5, BASE - 5.8, brass);
     const sh = new THREE.Mesh(new THREE.CircleGeometry(1.75, 96), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 u; void main(){ u=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; void main(){ float d=length(u); gl_FragColor=vec4(.05,.03,.06,.42*(1.-smoothstep(.98,1.7,d))); }' })); sh.rotation.x = -Math.PI / 2; sh.position.y = BASE - 6; this.base.add(sh); this.scene.add(this.base);
-    this.setQuality('high'); addEventListener('resize', () => this.resize());
+    const m = localStorage.getItem('th.motion'); this.motionName = m in SHUTTER ? m : matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'film'; this.setQuality('high'); addEventListener('resize', () => this.resize());
   }
   setQuality(q) {
     this.qname = q; this.q = QUALITY[q]; U.uDetail.value = 1; this.sun.shadow.mapSize.setScalar(this.q.shadow); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.composer?.dispose();
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.q.aa, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }); this.composer = new EffectComposer(this.renderer, rt); this.pass?.dispose(); this.composer.addPass((this.pass = new ScenePass(this.scene, this.camera, this.sun, this.q)));
+    this.motion?.dispose(); this.composer.addPass((this.motion = new MotionPass(this.camera, q === 'high' ? 16 : q === 'medium' ? 12 : 8)));
     if (this.q.bloom) this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.36, 0.75, 1.05)); this.lens = new ShaderPass(Lens); for (const k of ['uFlash', 'uHeat', 'uTime', 'uNight']) this.lens.uniforms[k] = U[k]; this.composer.addPass(this.lens); this.composer.addPass(new OutputPass()); this.resize();
   }
   resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, this.q.px); this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(pr); this.composer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.lens.uniforms.uRes.value.set(w * pr, h * pr); }
@@ -71,5 +73,6 @@ export class Stage {
     const R = this.renderer, a0 = R.getClearAlpha(), c0 = R.getClearColor(new THREE.Color()), fog = this.scene.fog; U.uPlane.value = y - 0.15; const cut = U.uCut.value.w; U.uCut.value.w = 0; R.setClearColor(0, 0); R.setRenderTarget(this.rt); R.clear(); R.render(this.scene, v); R.setRenderTarget(null); R.setClearColor(c0, a0); U.uPlane.value = 0; U.uCut.value.w = cut; for (const o of hid) o.visible = true;
     U.uMirr.value = this.rt.texture; U.uMirM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
   }
-  render() { this.f = (this.f || 0) + 1; if (this.f % 2 === 0 || this.f < 5) this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
+  setMotion(m) { this.motionName = m; localStorage.setItem('th.motion', m); }
+  render(keep) { this.motion.track(SHUTTER[this.motionName], keep); this.f = (this.f || 0) + 1; if (this.f % 2 === 0 || this.f < 5) this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
 }
