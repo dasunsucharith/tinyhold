@@ -6,7 +6,7 @@ Each stage ends with a version that can be downloaded and played from the Releas
 
 **Stage 1: Play and lead (0.17), done**
 
-**Stage 2: A world to look at for hours (0.18)**
+**Stage 2: A world to look at for hours (0.18), done**
 - Another pass over water, clouds, smoke, weather and light.
 - Walking, working and talking animations made smoother and more varied.
 - More detail inside buildings and vehicles, age by age.
@@ -29,6 +29,17 @@ Each stage ends with a version that can be downloaded and played from the Releas
 
 **Stage 6: Release (1.0)**
 - The finished game on the Releases page, then on the website and on Steam.
+
+## New in 0.18.0
+
+- **Water:** sunlight ripples over the bed, foam gathers in patches and threads, reflections are soft, and a low sun lays a path of light on the water.
+- **Sky:** banks of cloud stand all around the land and drift below it, clouds are lit from beneath at sunrise and sunset, and there are shooting stars and northern lights on clear winter nights.
+- **Smoke:** chimney smoke rises longer and thinner, and smoke over a fire glows from below.
+- **Weather:** roofs drip, wind carries snow along the ground, feet leave marks in snow, and mist lies on the water at dawn.
+- **People:** they lean into bends, starts and stops, look around as they walk, pause at work to wipe a brow or stretch, and have more habits and gestures. Builders hammer, saw and lay blocks.
+- **Rooms:** clocks that tell the time, hanging herbs and pans, cats and dogs, coats by the door, toys, steam from the pots and more, each in its own age.
+- **Vehicles:** wipers, mirrors, indicators, belts and dashboards in cars, straps, notices and a route sign in buses, screens in pods, and a lantern on every wagon.
+- The town's flag no longer hangs in the way when a building near it is opened.
 
 ## New in 0.17.0
 
