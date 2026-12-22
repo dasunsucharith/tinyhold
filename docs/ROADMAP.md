@@ -34,8 +34,9 @@ Each stage ends with a version that can be downloaded and played from the Releas
 
 - **Railways:** towns that know railways and trade with each other lay track, with cuttings, banks, bridges and tunnels. Trains change with the age, from steam to electric to a train that floats. People wait on the platform, get in at the doors and sit inside.
 - **Boats:** towns by the water have a pier and fishing boats, and ships sail between towns where open water joins them.
-- **Lead every town under your flag:** switch between your towns from the panel below or the World panel, and give each one its own buildings, studies, work and armies. Order railways and ferries from the World panel.
-- **Goals:** choose one of nine to follow. A goal reached fills the stores and gives the town a day off.
+- **Flying:** towns that know motor cars lay out airfields, with a runway, terminal, control tower and hangar, and lights at night. Propeller airliners give way to jets and then sky liners, while airships, helicopters and hover shuttles fly the short hops. Passengers wait, walk out and climb the steps. Balloons, gliders and a stunt pilot fly for the joy of it.
+- **Lead every town under your flag:** switch between your towns from the panel below or the World panel, and give each one its own buildings, studies, work and armies. Order railways, ferries and flights from the World panel.
+- **Goals:** choose one of ten to follow. A goal reached fills the stores and gives the town a day off.
 - **Great works for the last two ages:** bring back the wild, launch a satellite, build a home on the moon, and send the first starship. The rocket grows on its launch pad as goods arrive, and you can watch it leave.
 
 ## New in 0.18.1

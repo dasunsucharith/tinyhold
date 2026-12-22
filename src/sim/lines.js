@@ -3,6 +3,7 @@
 import { WL, FREE, RESERVED, BLOCKED } from '../world/world.js';
 import { B } from '../world/blocks.js';
 import { findPath } from './path.js';
+import { AIR, AIRCOST, findField, fly, inside, pave, plan } from './air.js';
 
 export const STEP = 2, PLATFORM = 40; // distance between two points of a line, length of a platform
 export const RAILCOST = { wood: 120, stone: 160 }, SHIPCOST = { wood: 90, stone: 20 };
@@ -38,7 +39,7 @@ function ruler(P, keep, soft) {
 export function along(l, s) { const P = l.P, d = l.L / (P.length - 1), f = Math.max(0, Math.min(P.length - 1.0001, s / d)), i = f | 0, u = f - i, a = P[i], b = P[i + 1], h = (p) => p[2] ?? 0; return { x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u, y: h(a) + (h(b) - h(a)) * u, dir: Math.atan2(b[0] - a[0], b[1] - a[1]), up: Math.atan2(h(b) - h(a), d) }; }
 
 export class Lines {
-  constructor(game, d) { this.game = game; this.rails = []; this.ships = []; this.piers = {}; this.next = 1; this.wait = {}; this.t = 6; if (d) Object.assign(this, structuredClone(d)); }
+  constructor(game, d) { this.game = game; this.rails = []; this.ships = []; this.piers = {}; this.airs = []; this.fields = {}; this.next = 1; this.wait = {}; this.t = 6; if (d) Object.assign(this, structuredClone(d)); }
   save() { const { game, ...o } = this; void game; return structuredClone(o); }
   of(kind, a, b) { return this[kind].find((l) => (l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id)); }
   // Every town that can be reached from this one without changing the kind of transport.
@@ -46,11 +47,18 @@ export class Lines {
 
   // ---- asking for a line. Returns why not, or ''.
   can(kind, a, b) {
-    const G = this.game, r = G.realm.of(a, b), rail = kind === 'rails', c = rail ? RAILCOST : SHIPCOST; if (this.of(kind, a, b)) return 'There is one already'; if (r.war) return 'Not in the middle of a war'; if (!r.pact && a.flag !== b.flag) return 'Agree to trade first';
-    if (rail && !(a.has('railways') && b.has('railways'))) return `${a.has('railways') ? b.name : a.name} must study railways first`; if (!rail && (a.age < 1 || b.age < 1)) return 'Nobody knows how to build ships yet';
-    if (hyp(a.x - b.x, a.z - b.z) > (rail ? LONG : SEA)) return 'It is too far away'; if ((this.wait[kind + a.id + '-' + b.id] ?? 0) > G.day) return rail ? 'The surveyors found no way through' : 'No open water joins the two towns'; if (a.wood < c.wood || a.stone < c.stone) return `Needs ${c.wood} wood and ${c.stone} stone`; return '';
+    const G = this.game, r = G.realm.of(a, b), rail = kind === 'rails', air = kind === 'airs', c = rail ? RAILCOST : air ? AIRCOST : SHIPCOST; if (this.of(kind, a, b)) return 'There is one already'; if (r.war) return 'Not in the middle of a war'; if (!r.pact && a.flag !== b.flag) return 'Agree to trade first';
+    if (rail && !(a.has('railways') && b.has('railways'))) return `${a.has('railways') ? b.name : a.name} must study railways first`; if (air) { const no = [a, b].find((v) => v.age < 6 || !v.has('motor')); if (no) return `${no.name} must study motor cars before anyone can fly`; const full = [a, b].find((v) => this.airs.filter((l) => l.a === v.id || l.b === v.id).length > 2); if (full) return `The airfield of ${full.name} is full`; if (a.pop < 12) return 'Too few people for an airfield'; } else if (!rail && (a.age < 1 || b.age < 1)) return 'Nobody knows how to build ships yet';
+    if (hyp(a.x - b.x, a.z - b.z) > (rail ? LONG : air ? AIR : SEA)) return 'It is too far away'; if ((this.wait[kind + a.id + '-' + b.id] ?? 0) > G.day) return rail ? 'The surveyors found no way through' : air ? 'There is no level ground for an airfield' : 'No open water joins the two towns'; if (a.wood < c.wood || a.stone < c.stone) return `Needs ${c.wood} wood and ${c.stone} stone`; return '';
+  }
+  // An airfield is laid out once, when its town first needs it.
+  field(v) { const f = this.fields[v.id]; if (f && !f.no) return f; if (f && f.no > this.game.day) return null; const n = findField(this, v); this.fields[v.id] = n ?? { no: this.game.day + 12 }; if (n) pave(this, n); return n; }
+  openAir(a, b) {
+    const why = this.can('airs', a, b); if (why) return why; const fa = this.field(a), fb = fa && this.field(b), free = (v) => [0, 1, 2].find((k) => !this.airs.some((l) => (l.a === v.id && l.ka === k) || (l.b === v.id && l.kb === k))), ka = free(a), kb = free(b), l = fa && fb && plan(this, a, b, fa, fb, ka, kb); if (!l) { this.wait['airs' + a.id + '-' + b.id] = this.wait['airs' + b.id + '-' + a.id] = this.game.day + 7; return 'There is no level ground for an airfield'; }
+    a.wood -= AIRCOST.wood; a.stone -= AIRCOST.stone; Object.assign(l, { id: this.next++, a: a.id, b: b.id, ka, kb, done: true, T: { s: 0, u: 0, dir: 1, wait: 32, n: 0 } }); this.airs.push(l); this.say(a, b, `${a.name} and ${b.name} are now joined through the air.`); this.game.emit({ t: 'line', kind: 'airs', a: a.id, b: b.id, x: fa.x, z: fa.z }); return '';
   }
   open(kind, a, b) {
+    if (kind === 'airs') return this.openAir(a, b);
     const why = this.can(kind, a, b); if (why) return why; const rail = kind === 'rails', c = rail ? RAILCOST : SHIPCOST, l = rail ? this.survey(a, b) : this.chartSea(a, b); if (!l) { this.wait[kind + a.id + '-' + b.id] = this.wait[kind + b.id + '-' + a.id] = this.game.day + 7; return rail ? 'The surveyors found no way through' : 'No open water joins the two towns'; }
     a.wood -= c.wood; a.stone -= c.stone; Object.assign(l, { id: this.next++, a: a.id, b: b.id, i: 0, done: !rail, T: { s: rail ? PLATFORM / 2 : 0, u: 0, dir: 1, wait: 9, n: 0 } }); this[kind].push(l);
     this.say(a, b, rail ? `Work begins on a railway from ${a.name} to ${b.name}.` : `A ship now sails between ${a.name} and ${b.name}.`); return '';
@@ -71,7 +79,7 @@ export class Lines {
     } return best;
   }
   survey(a, b) {
-    const W = this.game.world, V = this.game.villages, hits = (P) => V.some((v) => P.some((p) => hyp(p[0] - v.x, p[1] - v.z) < 230) && v.buildings.some((o) => P.some(([x, z]) => x > o.x - 3 && z > o.z - 3 && x < o.x + o.w + 3 && z < o.z + o.d + 3))), A = this.site(a, b), Z = A && this.site(b, a); if (!Z) return null; const C = 10, end = (s, d) => [s.x + s.ux * d, s.z + s.uz * d], [ax, az] = end(A, 34), [bx, bz] = end(Z, 34), gi = Math.round(bx / C), gj = Math.round(bz / C), hs = new Map(), H = (i, j) => { const k = i + ',' + j; let h = hs.get(k); if (h === undefined) hs.set(k, (h = W.height(i * C, j * C))); return h; };
+    const W = this.game.world, V = this.game.villages, hits = (P) => Object.values(this.fields).some((f) => !f.no && P.some((p) => inside(f, p[0], p[1], 5))) || V.some((v) => P.some((p) => hyp(p[0] - v.x, p[1] - v.z) < 230) && v.buildings.some((o) => P.some(([x, z]) => x > o.x - 3 && z > o.z - 3 && x < o.x + o.w + 3 && z < o.z + o.d + 3))), A = this.site(a, b), Z = A && this.site(b, a); if (!Z) return null; const C = 10, end = (s, d) => [s.x + s.ux * d, s.z + s.uz * d], [ax, az] = end(A, 34), [bx, bz] = end(Z, 34), gi = Math.round(bx / C), gj = Math.round(bz / C), hs = new Map(), H = (i, j) => { const k = i + ',' + j; let h = hs.get(k); if (h === undefined) hs.set(k, (h = W.height(i * C, j * C))); return h; };
     const far = hyp(ax - bx, az - bz) * 1.35 + 160, S = [Math.round(ax / C), Math.round(az / C)], R = grid([S], (i, j) => i === gi && j === gj, (i, j) => hyp(i - gi, j - gj), (i, j, p, q) => { const x = i * C, z = j * C; if (hyp(x - ax, z - az) + hyp(x - bx, z - bz) > far) return Infinity; if (!(i === gi && j === gj)) for (const v of V) { const d = hyp(v.x - x, v.z - z); if (d < (v === a || v === b ? 50 : 70) || (d < 210 && this.taken(x, z)) || (d < 230 && v.buildings.some((o) => [[x, z], [(x + p * C) / 2, (z + q * C) / 2]].some(([X, Z]) => X > o.x - 5 && Z > o.z - 5 && X < o.x + o.w + 5 && Z < o.z + o.d + 5)))) return Infinity; } if (hyp(x - A.x, z - A.z) < 26 || hyp(x - Z.x, z - Z.z) < 26) return Infinity; const h = H(i, j), d = Math.abs(h - H(p, q)); let side = 0; for (const s of [A, Z]) { const r = hyp(x - s.x, z - s.z); if (r < 90 && ((x - s.x) * s.ux + (z - s.z) * s.uz) < r * 0.6) side += 5; } return side + 1 + d * d * 0.045 + (h <= WL ? 1.6 : 0) + Math.max(0, h - 40) * 0.12; }, 9000); if (!R) return null;
     const mid = R.slice(1, -1).map(([i, j]) => [i * C, j * C]), P0 = even([...even([end(A, -20), end(A, 24)], 2).slice(0, -1), ...curve([end(A, 24), [ax, az], ...mid, [bx, bz], end(Z, 24)], 4), ...even([end(Z, 24), end(Z, -20)], 2).slice(1)], STEP), P = [9000, 2500, 600, 120].map((k) => () => even(ruler(P0, 20, k), STEP)).reduce((o, f) => o ?? (hits(f = f()) ? null : f), null), n = P?.length; if (!P) return null;
     // heights: gentle slopes, over water on a bridge
@@ -124,18 +132,22 @@ export class Lines {
 
   // ---- time
   step(dt) {
-    const G = this.game; for (const l of this.rails) if (l.done) this.run(l, dt, l.T, TOP, PLATFORM / 2, 1.5); else { l.d = (l.d ?? 0) + dt; while (l.d > 0.42 && !l.done) { l.d -= 0.42; this.lay(l); } } for (const l of this.ships) this.run(l, dt, l.T, SAIL, 0, 0.5);
+    const G = this.game; for (const l of this.rails) if (l.done) this.run(l, dt, l.T, TOP, PLATFORM / 2, 1.5); else { l.d = (l.d ?? 0) + dt; while (l.d > 0.42 && !l.done) { l.d -= 0.42; this.lay(l); } } for (const l of this.ships) this.run(l, dt, l.T, SAIL, 0, 0.5); for (const l of this.airs) fly(this, l, dt); for (const k in this.fields) { const f = this.fields[k]; if (f.t < 30) f.t += dt; }
     if ((this.t -= dt) > 0) return; this.t = 5; const V = G.villages, n = V.length, k = (this.k = ((this.k ?? -1) + 1) % n), v = V[k]; if (v.age > 0 && v.pop > 7 && this.piers[v.id] === undefined) this.pier(v); const P = this.piers[v.id]; if (P) v.food = Math.min(v.room(), v.food + (0.5 + v.age * 0.25) * n / 4); // the day's catch
     for (const l of this.ships) if (l.a === v.id && !l.shut && l.P.some(([x, z], i) => i % 3 === 0 && this.bridged(Math.round(x), Math.round(z)))) l.shut = true; if (this.ships.some((l) => l.shut && l.T.wait > 0)) { for (const l of this.ships) if (l.shut) this.say(V[l.a], V[l.b], `A bridge now closes the water between ${V[l.a].name} and ${V[l.b].name}, and the ship is sold.`); this.ships = this.ships.filter((l) => !l.shut); }
     if ((v.led && !v.helper) || v.age < 1 || G.day < 3) return; // the council plans lines by itself, one at a time
-    const busy = this.rails.some((l) => !l.done), rail = !busy && this.joined('rails', v), sea = this.joined('ships', v); for (const o of V.slice().sort((p, q) => hyp(p.x - v.x, p.z - v.z) - hyp(q.x - v.x, q.z - v.z))) { if (o === v) continue; if (rail && !rail.has(o.id) && v.wood > RAILCOST.wood * 1.8 && v.stone > RAILCOST.stone * 1.6 && !this.can('rails', v, o)) { this.open('rails', v, o); return; } if (!sea.has(o.id) && v.wood > SHIPCOST.wood * 2 && !this.can('ships', v, o)) { this.open('ships', v, o); return; } }
+    const busy = this.rails.some((l) => !l.done), rail = !busy && this.joined('rails', v), sea = this.joined('ships', v); if (v.age > 5 && this.k % 2 === (G.day | 0) % 2 && v.wood > AIRCOST.wood * 2 && v.stone > AIRCOST.stone * 1.8) { const sky = this.joined('airs', v), o = V.filter((q) => q !== v && !sky.has(q.id) && hyp(q.x - v.x, q.z - v.z) > 240 && !this.can('airs', v, q)).sort((p, q) => hyp(p.x - v.x, p.z - v.z) - hyp(q.x - v.x, q.z - v.z))[0]; if (o) { this.open('airs', v, o); return; } } for (const o of V.slice().sort((p, q) => hyp(p.x - v.x, p.z - v.z) - hyp(q.x - v.x, q.z - v.z))) { if (o === v) continue; if (rail && !rail.has(o.id) && v.wood > RAILCOST.wood * 1.8 && v.stone > RAILCOST.stone * 1.6 && !this.can('rails', v, o)) { this.open('rails', v, o); return; } if (!sea.has(o.id) && v.wood > SHIPCOST.wood * 2 && !this.can('ships', v, o)) { this.open('ships', v, o); return; } }
   }
   // There and back again: speed up, brake in time, stand still, and swap what each side has too much of.
   run(l, dt, T, V, end, acc) {
     const G = this.game, a = G.villages[l.a], b = G.villages[l.b]; if (T.wait > 0) { T.u = 0; T.wait -= dt; if (T.wait <= 0) { if (G.realm.of(a, b).war) T.wait = 6; else { T.n++; G.emit({ t: 'depart', kind: end ? 'rails' : 'ships', age: Math.min(a.age, b.age), ...along(l, T.s) }); } } return; }
     const goal = T.dir > 0 ? l.L - end : end, left = Math.abs(goal - T.s), top = V[Math.min(a.age, b.age)] || V[RAIL], aim = Math.min(top, Math.sqrt(2 * acc * 0.8 * left) + 0.25); T.u = aim > T.u ? Math.min(aim, T.u + acc * dt) : aim; T.s += T.dir * Math.min(left, T.u * dt); if (left > 0.12) return;
     T.s = goal; T.u = 0; T.wait = (end ? 13 : 11) + (G.hour < 5 || G.hour > 21 ? 9 : 0); const [x, y] = T.dir > 0 ? [a, b] : [b, a]; T.dir = -T.dir; G.emit({ t: 'arrive2', kind: end ? 'rails' : 'ships', id: l.id, at: y.id });
-    const more = ['food', 'wood', 'stone'].sort((p, q) => x[q] / (y[q] + 30) - x[p] / (y[p] + 30))[0], n = Math.min((end ? 22 : 12) + x.age * 4, Math.max(0, x[more] - 90) * 0.12); x[more] -= n; y[more] = Math.min(y.room(), y[more] + n * 1.3); G.realm.trust(x, y, 0.5); if (T.n % 3 === 0) G.realm.teach(x, y); for (const v of [x, y]) v.unrest = Math.max(0, v.unrest - 0.3);
+    this.swap(x, y, (end ? 22 : 12) + x.age * 4, T.n);
+  }
+  // Each side sends what it has too much of, and people come home with ideas.
+  swap(x, y, most, trips) {
+    const G = this.game, more = ['food', 'wood', 'stone'].sort((p, q) => x[q] / (y[q] + 30) - x[p] / (y[p] + 30))[0], n = Math.min(most, Math.max(0, x[more] - 90) * 0.12); x[more] -= n; y[more] = Math.min(y.room(), y[more] + n * 1.3); G.realm.trust(x, y, 0.5); if (trips % 3 === 0) G.realm.teach(x, y); for (const v of [x, y]) v.unrest = Math.max(0, v.unrest - 0.3);
   }
   // Is a train about to pass this point? People on the road wait for it.
   passing(x, z) { for (const l of this.rails) { if (!l.done || l.T.wait > 0) continue; const T = l.T, c = along(l, T.s); if (hyp(c.x - x, c.z - z) > T.u * 3 + 40) continue; let near = 99, inside = false; for (let k = -20; k <= 20 + T.u * 2.6; k += 2) { const p = along(l, T.s + T.dir * k), d = hyp(p.x - x, p.z - z); if (d < near) near = d; if (d < 3) inside = true; } if (!inside && near < 5.5) return true; } return false; }
