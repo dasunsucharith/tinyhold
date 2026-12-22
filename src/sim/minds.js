@@ -1,5 +1,6 @@
 // Two ways for a village to think: a built-in council, or any language model through OpenRouter.
 // Both choose from the same list of valid options, so a model can be wise or foolish but never break the rules.
+import { KINDS, seasonName } from './sky.js';
 import { AGES, TECH } from './ages.js';
 import { HOME_CAP } from './ages.js';
 
@@ -32,7 +33,7 @@ export function localDecide(v) {
 export function promptFor(v, game) {
   const state = {
     village: v.name, age: AGES[v.age].name, year: v.year(), population: v.pop, beds: v.beds(), food_days: +(v.food / Math.max(1, v.pop)).toFixed(1), wood: Math.round(v.wood), stone: Math.round(v.stone),
-    season: ['spring', 'summer', 'autumn', 'winter'][game.season], happening_now: game.disasters.map((d) => d.type), survived: v.scars, knows: v.techs.map((k) => TECH[k].name), needed_for_next_age: v.age < 8 ? { all_inventions: v.openTechs().map((t) => t.name), population: AGES[v.age].pop, wonder: AGES[v.age].wonder } : 'nothing, explore the unknown',
+    season: seasonName(v.land, game.season), weather: KINDS[game.sky.kind].name, happening_now: game.disasters.map((d) => d.type), survived: v.scars, knows: v.techs.map((k) => TECH[k].name), needed_for_next_age: v.age < 8 ? { all_inventions: v.openTechs().map((t) => t.name), population: AGES[v.age].pop, wonder: AGES[v.age].wonder } : 'nothing, explore the unknown',
   };
   const build = v.options().map((o) => ({ id: o.id, what: o.label, wood: o.cost.wood, stone: o.cost.stone, affordable: o.afford, already_have: o.have })), study = v.openTechs().map((t) => ({ id: t.key, what: t.name, helps: t.note }));
   return [

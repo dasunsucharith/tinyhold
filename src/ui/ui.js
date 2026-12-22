@@ -5,6 +5,7 @@ import { BLOCKS, B } from '../world/blocks.js';
 import { RECIPES } from '../player.js';
 import { JOBS } from '../sim/village.js';
 import { mind } from '../mind.js';
+import { KINDS, seasonName } from '../sim/sky.js';
 import { HOMES } from '../sim/lands.js';
 import { ANIMALS, LANDS } from '../render/animals.js';
 
@@ -17,6 +18,7 @@ export const TOOLS = {
   Land: [['raise', 'Raise', 1], ['lower', 'Lower', 1], ['forest', 'Grow trees', 1], ['flowers', 'Scatter flowers', 1]],
   Trials: Object.entries(DISASTERS).map(([k, d]) => [k, d.name, 1]),
   Seasons: SEASONS.map((s, i) => ['season' + i, s]),
+  Weather: [['sky:clear', 'Clear'], ['sky:fair', 'Fair'], ['sky:breeze', 'Wind'], ['sky:rain', 'Rain'], ['sky:shower', 'Thundershower'], ['sky:fog', 'Mist'], ['sky:snow', 'Snow']],
   Guide: [['auto', 'Let them choose'], ['food!', 'Grow food'], ['wood!', 'Gather wood'], ['stone!', 'Dig stone'], ['learn!', 'Study'], ['build!', 'Build']],
 };
 export class UI {
@@ -62,7 +64,7 @@ export class UI {
   frame(proj, dt) {
     const g = this.app.game, v = g.home, $ = this.$; this.t = (this.t || 0) + dt;
     if (this.t > 0.3) {
-      this.t = 0; const set = (e, s) => { if (e.textContent !== s) e.textContent = s; }, h = Math.floor(g.hour); set($.name, v.name); set($.when, `${AGES[v.age].name}, ${v.year()}. ${SEASONS[g.season]}, ${h < 5 ? 'night' : h < 9 ? 'morning' : h < 17 ? 'day' : h < 20 ? 'evening' : 'night'}`); $.bar.style.width = v.progress() * 100 + '%'; set($.people, String(v.pop)); set($.food, String(Math.floor(v.food / Math.max(1, v.pop)))); set($.wood, String(Math.max(0, Math.round(v.wood)))); set($.stone, String(Math.max(0, Math.round(v.stone))));
+      this.t = 0; const set = (e, s) => { if (e.textContent !== s) e.textContent = s; }, h = Math.floor(g.sunHour); set($.name, v.name); set($.when, `${AGES[v.age].name}, ${v.year()}. ${seasonName(g.land, g.season)}, ${h < 5 ? 'night' : h < 9 ? 'morning' : h < 17 ? 'day' : h < 20 ? 'evening' : 'night'}. ${KINDS[g.sky.kind].name}`); $.bar.style.width = v.progress() * 100 + '%'; set($.people, String(v.pop)); set($.food, String(Math.floor(v.food / Math.max(1, v.pop)))); set($.wood, String(Math.max(0, Math.round(v.wood)))); set($.stone, String(Math.max(0, Math.round(v.stone))));
       const s = v.study && TECH[v.study.key]; set($.study, s ? `Studying ${s.name.toLowerCase()}, ${Math.round(v.study.got / v.techCost(s) * 100)}%` : v.study ? 'Exploring the unknown' : v.age < 8 ? 'Everything in this age is known' : ''); for (const b of this.speeds) b.classList.toggle('on', b.v === this.app.speed);
       if (!$.needs.classList.contains('hidden')) { const w = v.buildings.find((b) => b.wage === v.age), rows = v.age === 8 ? [['There is no age after this one yet', false]] : [[`${Math.round(AGES[v.age].pop)} people`, v.pop >= AGES[v.age].pop], ...TECHS.filter((t) => t.age === v.age).map((t) => [t.name, v.has(t.key)]), [w && !w.done ? `${AGES[v.age].wonder} (being built)` : AGES[v.age].wonder, !!w?.done]]; $.needs.replaceChildren(...rows.map(([t, ok]) => el('div', { cls: ok ? 'ok' : '' }, t))); }
       const last = g.chronicle.at(-1)?.id ?? 0; if (last !== this.lastLog) { this.lastLog = last; $.lines.replaceChildren(...g.chronicle.filter((e) => e.v === 0).slice(-7).reverse().map((e) => el('p', { cls: e.big ? 'big' : '' }, el('small', {}, e.year), e.text))); }

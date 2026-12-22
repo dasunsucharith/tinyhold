@@ -1,5 +1,13 @@
 # Where things stand
 
+## New in 0.4.0
+- Every homeland has its own year: snow in the pines, long rains on the savanna, a monsoon in the rainforest, a short bloom in the desert.
+- Thirteen kinds of weather, from mist and drizzle to thundershowers, dusty wind and snowfall. Snow piles up and melts, rain leaves puddles, rainbows follow showers.
+- People live by it: they store food and firewood in autumn, study in winter, fish, rest in the shade, carry umbrellas, wear winter coats. Children build snowmen, fly kites, splash and kick leaves.
+- A feast in the middle of every season, with lanterns and dancing.
+- Days are short in winter and long in summer. Geese migrate, some animals sleep through the cold, spring brings more young.
+- A Weather tab for the god. Birds and clouds now stay in the world when the camera moves.
+
 ## New in 0.3.0
 - Everything is drawn from much finer pieces: smooth ground in quarter blocks, real leaves, blades of grass, round trunks, and surfaces for brick, boards, roof tiles, stone, thatch and more.
 - People have jointed bodies: they walk with planted feet, swing tools with their weight, and carry loads in their arms. Animals have shoulders, knees, manes and a proper gait.

@@ -53,10 +53,10 @@ export class Sound {
   chime(n = 1) { const k = this.key ?? 48; this.bells([24, 28, 31, 36].slice(0, 2 + n).map((s) => s + k), 0.035, 0.13); }
   discover() { const k = this.key ?? 48; this.bells([k + 24, k + 31, k + 33, k + 40], 0.04, 0.16); }
   fanfare() { const k = this.key ?? 48; this.bells([12, 19, 24, 28, 31, 36].map((s) => s + k), 0.055, 0.26); }
-  thunder() { if (!this.ctx || !this.on) return; this.hit(700, 0.3, 0.16); setTimeout(() => this.hit(100, 3, 0.7, 'lowpass'), 160); }
+  thunder(v = 1) { if (!this.ctx || !this.on) return; if (v === 1) this.hit(700, 0.3, 0.16); setTimeout(() => this.hit(v < 1 ? 80 : 100, 3 + (1 - v) * 2, 0.7 * v, 'lowpass'), 160 + (1 - v) * 900); }
   update(g, night, cam, dt) {
-    const C = this.ctx; if (!C || !this.on) return; const t = C.currentTime, w = g.weather, cold = g.season === 3, set = (n, v, s = 0.8) => n.g.gain.setTargetAtTime(v, t, s);
-    set(this.wind, 0.012 + w.wind * 0.15); this.wind.b.frequency.setTargetAtTime(240 + w.wind * 340 + Math.sin(t * 0.3) * 60, t, 0.8); set(this.rain, cold ? 0 : w.rain * 0.06); set(this.fire, Math.min(0.09, g.fires.length * 0.02)); set(this.leaves, cold ? 0 : (0.004 + w.wind * 0.02) * (1 + Math.sin(t * 0.23)));
+    const C = this.ctx; if (!C || !this.on) return; const t = C.currentTime, w = g.weather, cold = w.snow > 0.4, set = (n, v, s = 0.8) => n.g.gain.setTargetAtTime(v, t, s);
+    set(this.wind, 0.012 + w.wind * 0.15); this.wind.b.frequency.setTargetAtTime(240 + w.wind * 340 + Math.sin(t * 0.3) * 60, t, 0.8); set(this.rain, w.snowing ? 0 : w.rain * 0.06); set(this.fire, Math.min(0.09, g.fires.length * 0.02)); set(this.leaves, cold ? 0 : (0.004 + w.wind * 0.02) * (1 + Math.sin(t * 0.23)));
     if ((this.fallT = (this.fallT ?? 0) - dt) < 0) { this.fallT = 0.5; let v = 0; for (const f of g.world.fallsNear(cam.x, cam.z, 120)) v = Math.max(v, 1 - Math.hypot(f.x - cam.x, f.z - cam.z) / 120); set(this.falls, v * v * 0.16 * Math.min(1, 110 / cam.dist)); }
     if (!night && !cold && w.rain < 0.2 && Math.random() < dt * 0.3) { const f = 2000 + Math.random() * 1500, n = 2 + ((Math.random() * 4) | 0), up = Math.random() < 0.5 ? 1.12 : 0.9, pan = Math.random() * 0.012 + 0.004; for (let i = 0; i < n; i++) { const o = this.tone(f * (i % 2 ? up : 1), t + i * 0.13, 0.1, pan); o.frequency.linearRampToValueAtTime(f * 1.08, t + i * 0.13 + 0.09); } }
     if (night && !cold && Math.random() < dt * 0.9) for (let i = 0; i < 3; i++) this.tone(3900, t + i * 0.055, 0.04, 0.0035, 'triangle', false); if (night && Math.random() < dt * 0.03) { this.tone(415, t, 0.4, 0.014); this.tone(370, t + 0.55, 0.7, 0.014); }

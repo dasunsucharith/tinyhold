@@ -15,7 +15,7 @@ export const blockColor = BLOCKS.map((b) => new THREE.Color(b.hex));
 // Shared by everything that draws the world.
 export const U = {
   uPal: { value: palTex }, uMats: { value: bakeMaterials() }, uCards: { value: bakeCards() }, uNoi: { value: bakeNoise() }, uTime: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uRadius: { value: 90 },
-  uSeason: { value: new THREE.Vector4(1, 0, 0, 0) }, uSnow: { value: 0 }, uHeat: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uWind: { value: 0.2 }, uCloud: { value: 0.2 },
+  uSeason: { value: new THREE.Vector4(1, 0, 0, 0) }, uSnow: { value: 0 }, uHeat: { value: 0 }, uWet: { value: 0 }, uRainy: { value: 0 }, uLush: { value: 0 }, uSkyC: { value: new THREE.Color(0x9fc4dc) }, uNight: { value: 0 }, uWind: { value: 0.2 }, uCloud: { value: 0.2 },
   uCut: { value: new THREE.Vector4() }, uSky: { value: new THREE.Color() }, uFlash: { value: 0 }, uDetail: { value: 1 },
 };
 // Same names, but smooth noise comes from a small texture: much quicker than working it out for every pixel.
@@ -30,7 +30,7 @@ float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 `;
 const WORLD_U = /* glsl */`
-uniform float uTime,uRadius,uSnow,uHeat,uWet,uNight,uWind,uCloud,uFlash,uDetail; uniform vec2 uCenter; uniform vec4 uSeason,uCut;
+uniform vec3 uSkyC; uniform float uRainy,uLush; uniform float uTime,uRadius,uSnow,uHeat,uWet,uNight,uWind,uCloud,uFlash,uDetail; uniform vec2 uCenter; uniform vec4 uSeason,uCut;
 `;
 // Leaves, fronds, flowers and seed heads are square cards with everything outside the shape cut away.
 const CUT = /* glsl */`
@@ -73,7 +73,7 @@ vec3 bp=floor(vWP-vFN*.02), mp=floor(vWP*4.-vFN*.05); float kd=vPal.a; vec3 col=
   if(kd>.5&&kd<1.5||kd>4.5&&kd<5.5&&col.g>col.r*1.05&&col.g>col.b*1.6){ // grass
     col*=mix(vec3(.80,.90,.82),vec3(1.16,1.07,.90),low); col*=.90+.20*mid;
     vec3 sp=col*vec3(.98,1.10,.92), au=mix(col,vec3(.46,.33,.10),.42+.2*mid), wi=mix(col,vec3(.42,.40,.27),.45);
-    col=sp*uSeason.x+col*uSeason.y+au*uSeason.z+wi*uSeason.w; col=mix(col,vec3(.62,.47,.19)*(.85+.3*mid),uHeat*.72); if(vMode==0&&vFN.y>.5) col*=.93+.12*hb;
+    col=sp*uSeason.x+col*uSeason.y+au*uSeason.z+wi*uSeason.w; col=mix(col,vec3(.17,.33,.07)*(.8+.4*mid),uLush); col=mix(col,vec3(.62,.47,.19)*(.85+.3*mid),uHeat*.72); if(vMode==0&&vFN.y>.5) col*=.93+.12*hb;
   } else if(kd>1.5&&kd<2.5){ // leaves
     vec2 tc=floor(vWP.xz/6.); float q=h21(tc+3.); col*=.84+.34*vn(vWP.xz*.12+vWP.y*.1); col*=mix(vec3(.9,.95,.9),vec3(1.12,1.05,.9),q);
     vec3 au=q<.34?vec3(.78,.24,.05):q<.62?vec3(.86,.46,.06):q<.84?vec3(.66,.11,.05):col*vec3(1.3,1.,.7); vec3 wi=mix(vec3(.24,.17,.11),vec3(.34,.27,.19),q);
@@ -84,6 +84,9 @@ vec3 bp=floor(vWP-vFN*.02), mp=floor(vWP*4.-vFN*.05); float kd=vPal.a; vec3 col=
   if(vMode==5) col*=.58; if(vMode==3){ col*=.35+.85*gCard.r; col=mix(col,vPal.r>.9&&vPal.g>.45&&vPal.b<.1?vec3(.12,.05,.02):vec3(.95,.62,.08),gCard.g*step(.06,abs(vPal.g-.33))); } if(vMode==4) col*=.35+.85*gCard.r;
   float up=smoothstep(.25,.75,vN.y);
   if(kd!=6.) { float cover=smoothstep(.0,.35,uSnow*1.35-.38*vn(vWP.xz*.23)-.12*vn(vWP.xz*3.)); float amt=up*cover; if(vMode>0||kd>4.5&&kd<5.5) amt=cover*(vMode==0?.6:.75); if(mat==11) amt=0.; col=mix(col,vec3(.86,.92,.99)*(.95+.05*hb),amt); gN=normalize(mix(gN,vN,amt*.8)); }
+  if(vMode==0&&up>.6){ // fallen leaves in autumn, puddles after rain
+    float lf=step(.80,h31(floor(vWP*vec3(5.,1.,5.))+9.))*smoothstep(.42,.66,vn(vWP.xz*.12+3.))*uSeason.z*step(.5,step(.5,kd)*step(kd,1.5)); col=mix(col,mix(vec3(.72,.26,.06),vec3(.82,.52,.10),h31(floor(vWP*5.)+4.)),lf*.8);
+    float pd=smoothstep(.60,.68,vn(vWP.xz*.42+11.))*step(.985,vN.y)*smoothstep(.25,.9,uWet)*(1.-uSnow); if(kd>3.5) pd=0.; float rp=sin(length(fract(vWP.xz*.8)-.5)*34.-uTime*9.+h21(floor(vWP.xz*.8))*6.)*uRainy; col=mix(col,mix(col*.45,uSkyC,.55+.10*rp),pd*.75); }
   col*=1.-up*uWet*.30*(1.-uSnow);
   if(kd>3.5&&kd<4.5){ float lit=step(.38,h31(floor(bp/vec3(2.,4.,2.))+.5)); float g=mat==11?gGlass:1.; glowC=mix(vec3(1.,.62,.24),vec3(1.,.83,.55),h31(floor(bp/vec3(2.,4.,2.)))); glowE=uNight*lit*1.35*g; vec3 V=normalize(cameraPosition-vWP),R=reflect(-V,normalize(vN)); float fr=.10+.75*pow(1.-abs(dot(V,vN)),3.); vec3 skyc=mix(vec3(.50,.47,.40),mix(vec3(.80,.86,.90),vec3(.38,.60,.86),smoothstep(0.,.7,R.y)),smoothstep(-.12,.12,R.y)); col=mix(col,skyc*(1.-uNight*.9),fr*g); }
   if(kd>5.5&&kd<6.5){ glowC=vPal.rgb*(.85+.3*sin(uTime*7.+hb*20.)*step(vPal.b,.4)); glowE=1.7; }

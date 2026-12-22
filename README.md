@@ -8,6 +8,8 @@ A living diorama made of very tiny pieces. Six people stop beside a river in the
 
 Choose a homeland first: river meadows, snowy pines, desert oasis, golden savanna, rainforest or bamboo hills. Each has its own houses, clothes and animals.
 
+Seasons and weather change the land and how people live in it.
+
 Nine ages: Stone, Bronze, Classical, Medieval, Renaissance, Industrial, Electric, Present Day, Future. A full run takes roughly two hours at 1x speed.
 
 ## Run it

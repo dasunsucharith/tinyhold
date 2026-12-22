@@ -1,3 +1,4 @@
+import { snows, seasonName } from './sim/sky.js';
 import * as THREE from 'three';
 import { Game } from './sim/game.js';
 import { Stage } from './render/stage.js';
@@ -38,7 +39,7 @@ class App {
   cinema(on) { document.body.classList.toggle('cinema', on); if (on) this.ui.caption('Press H to bring the interface back'); }
   quality(q) { localStorage.setItem('th.quality', q); this.stage.setQuality(q); this.terrain.decoDist = this.stage.q.deco; }
   select(s) { this.sel = s; this.follow = false; this.ui?.who(s); }
-  power(k) { const g = this.game; if (k === 'food' || k === 'wood' || k === 'stone') g.gift(k); else if (k.startsWith('season')) g.setSeason(+k[6]); else if (k === 'auto') g.home.decree = null; else if (k.endsWith('!')) g.home.decree = k.slice(0, -1); else g[k](); }
+  power(k) { const g = this.game; if (k === 'food' || k === 'wood' || k === 'stone') g.gift(k); else if (k.startsWith('season')) g.setSeason(+k[6]); else if (k.startsWith('sky:')) { const s = k.slice(4); g.disasters = g.disasters.filter((d) => !['storm', 'hurricane', 'blizzard', 'drought'].includes(d.type)); g.setSky(s === 'snow' && !snows(g.land) ? 'rain' : s, g.DAY); } else if (k === 'auto') g.home.decree = null; else if (k.endsWith('!')) g.home.decree = k.slice(0, -1); else g[k](); }
 
   // ---- input
   input() {
@@ -79,7 +80,7 @@ class App {
     this.acc += dt * sp; const t0 = performance.now(); let n = 0; while (this.acc >= STEP) { g.step(STEP); this.acc -= STEP; if (++n > 24 || performance.now() - t0 > 14) { this.acc = Math.min(this.acc, STEP); break; } }
     const ev = g.events.splice(0); for (const e of ev) {
       if (e.t === 'log' && e.e.big && !title) { if (this.mode === 'watch' || document.body.classList.contains('cinema')) this.ui.caption(e.e.text); }
-      if (e.t === 'age' && e.v === 0 && !title) { this.ui.toast(AGES[e.age].name, `${g.home.name} steps into a new era`, 7); this.focus = e; } else if (e.t === 'disaster') this.focus = e; else if (e.t === 'season' && !title && this.ui.tab === 'Seasons') this.ui.dock();
+      if (e.t === 'age' && e.v === 0 && !title) { this.ui.toast(AGES[e.age].name, `${g.home.name} steps into a new era`, 7); this.focus = e; } else if (e.t === 'disaster') this.focus = e; else if (e.t === 'feast' && !title) this.ui.toast(e.name, e.line, 6); else if (e.t === 'season' && !title) { this.ui.toast(seasonName(g.land, e.s), '', 4); if (this.ui.tab === 'Seasons') this.ui.dock(); }
     } this.actors.events(ev, title ? null : this.sound);
     // camera
     const kx = (K.has('d') || K.has('arrowright') ? 1 : 0) - (K.has('a') || K.has('arrowleft') ? 1 : 0), kz = (K.has('w') || K.has('arrowup') ? 1 : 0) - (K.has('s') || K.has('arrowdown') ? 1 : 0); if (!title) c.tyaw += ((K.has('q') ? 1 : 0) - (K.has('e') ? 1 : 0)) * dt * 1.7;
@@ -91,9 +92,10 @@ class App {
     const sh = this.actors.shake, j = () => (Math.random() - 0.5) * sh * c.dist * 0.012, cp = Math.cos(c.pitch), cam = st.camera, tx = c.x + j(), ty = c.y + j(), tz = c.z + j(); cam.position.set(tx + Math.sin(c.yaw) * cp * c.dist, ty + Math.sin(c.pitch) * c.dist, tz + Math.cos(c.yaw) * cp * c.dist); { const wy = g.world.topAt(Math.floor(cam.position.x), Math.floor(cam.position.z)) + 3; if (c.dist < 90 && cam.position.y < wy) cam.position.y = wy; } cam.lookAt(tx, ty, tz); if (title) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.17, 0, innerWidth, innerHeight); else if (cam.view?.enabled) cam.clearViewOffset(); cam.updateMatrixWorld();
     const r = clamp(c.dist * 0.56 + 14, 52, st.q.maxR); this.terrain.update(c.x, c.z, r, c.dist);
     // seasons and sky
-    const s = U.uSeason.value, k = 1 - Math.exp(-dt * 0.5 * Math.max(1, sp * 0.6)); ['x', 'y', 'z', 'w'].forEach((a, i) => (s[a] += ((g.season === i ? 1 : 0) - s[a]) * k)); const w = g.weather; U.uSnow.value += ((g.season === 3 ? 0.86 : 0) + w.cold * 0.3 - U.uSnow.value) * k; U.uSnow.value = clamp(U.uSnow.value, 0, 1); U.uHeat.value = w.heat; U.uWet.value = U.uSnow.value > 0.3 ? 0 : w.rain; U.uWind.value = w.wind; U.uCloud.value = w.cloud; U.uTime.value += dt * Math.min(2, Math.max(0.35, sp)); U.uFlash.value = this.actors.flash;
+    const s = U.uSeason.value, k = 1 - Math.exp(-dt * 0.5 * Math.max(1, sp * 0.6)); const w = g.weather, cl = g.world.climate(c.x, c.z), warm = clamp((cl.t - 0.64) / 0.08, 0, 1), want = [0, 1, 2, 3].map((i) => (g.season === i ? 1 : 0) * (1 - warm)); want[g.season === 0 ? 0 : 1] += warm; // hot lands stay green, then turn gold in the dry months
+    ['x', 'y', 'z', 'w'].forEach((a, i) => (s[a] += (want[i] - s[a]) * k)); const lie = Math.max(w.snow * (1 - warm), clamp(0.8 - cl.t * 4, 0, 0.5) * (g.season === 1 ? 0 : 1), w.cold > 0.6 ? 0.7 : 0); U.uSnow.value = clamp(U.uSnow.value + (lie - U.uSnow.value) * k, 0, 1); const parch = warm * (cl.m < 0.62 ? [0.1, 0, 0.22, 0.42][g.season] : 0); U.uLush.value += (warm * [0.35, 0.6, 0.1, 0][g.season] - U.uLush.value) * k; this.parch = (this.parch ?? parch) + (parch - (this.parch ?? parch)) * k; U.uHeat.value = Math.max(clamp((w.heat - 0.3) / 0.7, 0, 1), this.parch); U.uWet.value = U.uSnow.value > 0.3 ? 0 : w.wet; U.uRainy.value = w.rain; U.uWind.value = w.wind; U.uCloud.value = w.cloud; U.uTime.value += dt * Math.min(2, Math.max(0.35, sp)); U.uFlash.value = this.actors.flash;
     const p = this.mode === 'player' ? this.player : null; if (p) U.uCut.value.set(p.x, p.y, p.z, 1); else if (!title && c.dist < 60) U.uCut.value.set(c.x, c.y - 1, c.z, 2); else U.uCut.value.w = 0;
-    st.light(title ? 9.4 : g.hour, w, U.uCenter.value.x, c.y, U.uCenter.value.y, U.uRadius.value, this.actors.flash); this.actors.update(this.paused ? 0.0001 : dt, { speed: sp, dist: c.dist, y: c.y, selected: this.sel?.p, player: p });
+    st.light(title ? 9.4 : g.sunHour, w, U.uCenter.value.x, c.y, U.uCenter.value.y, U.uRadius.value, this.actors.flash, c.dist, s.w); this.actors.update(this.paused ? 0.0001 : dt, { speed: sp, dist: c.dist, y: c.y, yaw: c.yaw, selected: this.sel?.p, player: p });
     this.cursor(dt, p); st.lens.uniforms.uBlur.value = st.q.blur * (p ? 0.55 : 1); this.ui.frame((x, y, z) => this.project(x, y, z), dt); this.sound.update(g, U.uNight.value > 0.5, c, dt); if (!title) this.discover(dt); st.render();
     if (!title && performance.now() - this.lastSave > 180000) { this.lastSave = performance.now(); this.save(); }
   }

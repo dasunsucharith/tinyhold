@@ -74,6 +74,7 @@ export const LANDS = { plains: 'Plains', meadow: 'Wildflower meadow', forest: 'F
 const byLand = {}; for (const [k, a] of Object.entries(ANIMALS)) for (const w of a.where) (byLand[w] ??= []).push(k);
 const pick = (a) => a[(Math.random() * a.length) | 0];
 
+const SLEEPERS = /^(bear|hedgehog|frog|snake|turtle|tortoise|lizard|badger|marmot)/; // these sleep through the cold
 export class Wildlife {
   constructor(actors) { this.a = actors; this.list = []; }
   clear() { this.list = []; }
@@ -84,20 +85,20 @@ export class Wildlife {
       if (W.occAt(x, z) || g > 66) return; for (const v of G.villages) if (Math.hypot(v.x - x, v.z - z) < 30) where = 'village';
       if (where !== 'village' && where !== 'snow' && Math.random() < 0.6 && (W.isWater(x + 3, z) || W.isWater(x - 3, z) || W.isWater(x, z + 3) || W.isWater(x, z - 3))) where = ['jungle', 'savanna', 'desert'].includes(where) && Math.random() < 0.6 ? 'water-edge-warm' : 'water-edge';
     }
-    const o = byLand[where]; if (!o) return; const k = pick(o), s = ANIMALS[k], n = s.herd[0] + ((Math.random() * (s.herd[1] - s.herd[0] + 1)) | 0), herd = { x: x + 0.5, z: z + 0.5, dir: Math.random() * 6.283 }; if (this.list.filter((c) => c.k === k).length > 12) return;
+    const o = byLand[where]; if (!o) return; const k = pick(o), s = ANIMALS[k]; if (this.a.chilly && where !== 'snow' && SLEEPERS.test(k)) return; const n = s.herd[0] + ((Math.random() * (s.herd[1] - s.herd[0] + 1)) | 0), herd = { x: x + 0.5, z: z + 0.5, dir: Math.random() * 6.283 }; if (this.list.filter((c) => c.k === k).length > 12) return;
     for (let i = 0; i < n; i++) for (let t = 0; t < 5; t++) {
       const X = x + Math.round((Math.random() - 0.5) * (3 + s.l * 3)), Z = z + Math.round((Math.random() - 0.5) * (3 + s.l * 3)); if (W.occAt(X, Z) || W.isWater(X, Z) !== wet || (!wet && Math.abs(W.groundAt(X, Z) - g) > 2)) continue;
-      const baby = i > 1 && s.move !== 'fish' && Math.random() < 0.35; this.list.push({ k, s, herd, x: X + 0.5, z: Z + 0.5, y: wet ? WL + 0.8 : W.groundAt(X, Z) + 1, dir: Math.random() * 6, w: Math.random() * 5, go: false, ph: Math.random() * 6.283, size: baby ? 0.55 : 0.93 + Math.random() * 0.14, born: 0, col: s.alt && Math.random() < 0.4 ? (s.altc ??= K(s.alt)) : s.col }); break;
+      const baby = i > 1 && s.move !== 'fish' && Math.random() < (G.season === 0 ? 0.55 : G.season === 3 ? 0.12 : 0.32); this.list.push({ k, s, herd, x: X + 0.5, z: Z + 0.5, y: wet ? WL + 0.8 : W.groundAt(X, Z) + 1, dir: Math.random() * 6, w: Math.random() * 5, go: false, ph: Math.random() * 6.283, size: baby ? 0.55 : 0.93 + Math.random() * 0.14, born: 0, col: s.alt && Math.random() < 0.4 ? (s.altc ??= K(s.alt)) : s.col }); break;
     }
   }
   update(dt, cx, cz, R, view) {
-    const G = this.a.game, W = G.world, t = this.a.t, night = U.uNight.value > 0.6, want = clamp(R * 0.62, 34, 92), ice = U.uSnow.value > 0.55; this.near = null;
+    const G = this.a.game, W = G.world, t = this.a.t, night = U.uNight.value > 0.6, cosy = this.a.chilly || (G.weather.rain > 0.4), want = clamp(R * 0.62, 34, 92) * (this.a.chilly ? 0.75 : 1), ice = U.uSnow.value > 0.55; this.near = null;
     this.list = this.list.filter((c) => Math.hypot(c.x - cx, c.z - cz) < R + 10 && !(ice && (c.s.move === 'swim' || c.s.move === 'fish')));
     for (let i = 0; i < 2 && this.list.length < want; i++) this.spawn(cx, cz, R);
     for (const c of this.list) {
       const s = c.s, water = s.move === 'swim' || s.move === 'fish'; c.born = Math.min(1, c.born + dt * 1.4);
       if ((c.w -= dt) < 0) {
-        c.go = !c.go && !(night && !water); c.w = c.go ? 1.2 + Math.random() * 3 : 2.5 + Math.random() * 6; if (night && !water) c.w = 6;
+        c.go = !c.go && !(night && !water); c.w = c.go ? 1.2 + Math.random() * 3 : 2.5 + Math.random() * 6; if (night && !water) c.w = 6; else if (cosy && !water && !c.go) c.w *= 1.9;
         if (c.go) { const far = Math.hypot(c.herd.x - c.x, c.herd.z - c.z); if (far > 7) c.dir = Math.atan2(c.herd.x - c.x, c.herd.z - c.z); else c.dir += (Math.random() - 0.5) * 2.6; if (Math.random() < 0.08) { c.herd.x += (Math.random() - 0.5) * 22; c.herd.z += (Math.random() - 0.5) * 22; } }
       }
       if (c.go || s.move === 'fish') {

@@ -9,6 +9,7 @@ export const DISASTERS = {
   storm: { name: 'Thunderstorm', dur: 34 }, hurricane: { name: 'Hurricane', dur: 36 }, blizzard: { name: 'Blizzard', dur: 48 }, drought: { name: 'Drought', dur: 110 }, quake: { name: 'Earthquake', dur: 7 }, wildfire: { name: 'Wildfire', dur: 4 }, meteor: { name: 'Meteor', dur: 5 },
 };
 import { landOf } from './lands.js';
+import { KINDS, YIELD, FEASTS, WARMFEASTS, pickSky, snows } from './sky.js';
 const NAMES = ['Tinyhold', 'Mossford', 'Larkmere', 'Copperdell', 'Wrenfield', 'Alderwick', 'Pebblebrook'];
 
 export class Game {
@@ -16,7 +17,7 @@ export class Game {
     this.DAY = 60; this.SEASON_DAYS = 3;
     this.world = load ? World.load(load.world) : new World(seed, undefined, home);
     this.time = this.DAY * 0.3; this.season = 0; this.seasonT = 0; this.events = []; this.fires = []; this.disasters = []; this.chronicle = [];
-    this.weather = { rain: 0, wind: 0.15, cloud: 0.15, cold: 0, heat: 0, quake: 0 }; this.rainFor = 0; this.nextRain = this.DAY * 1.2;
+    this.weather = { rain: 0, wind: 0.15, cloud: 0.15, cold: 0, heat: 0, quake: 0, fog: 0, dust: 0, snow: 0, wet: 0, snowing: false }; this.sky = { kind: 'fair', left: this.DAY * 0.7, bow: 0 }; this.snowmen = []; this.feast = null; this.feasted = -1;
     this.trouble = 'calm'; this.seen = { a: {}, l: {} }; this.mindEvery = 45; this.askMind = null; this.villages = []; this.rng = new Rng((seed || 1) * 7 + 3); this.tick = 0; this.lockSeason = false;
     if (load) this.restore(load); else this.settle(seed);
   }
@@ -38,11 +39,11 @@ export class Game {
   }
 
   danger(v) { return this.disasters.some((d) => ['hurricane', 'blizzard', 'storm'].includes(d.type) && Math.hypot(d.x - v.x, d.z - v.z) < 130 && d.t > 2 && !(d.type === 'storm' && this.fires.some((f) => f.v === v.id))); }
-  growth(v, b) { if (b.age >= 7) return 1.2; const s = [1, 1.25, 1, 0.12][this.season]; return s * (this.weather.heat > 0.4 ? 0.12 + 0.88 * v.resist('drought') : 1) * (this.weather.rain > 0.2 ? 1.35 : 1) * (this.blessed > this.time ? 2 : 1); }
+  growth(v, b) { if (b.age >= 7) return 1.2; const s = (YIELD[v.land] ?? YIELD.temperate)[this.season]; return s * (this.weather.heat > 0.4 ? 0.12 + 0.88 * v.resist('drought') : 1) * (this.weather.rain > 0.2 ? 1.35 : 1) * (this.blessed > this.time ? 2 : 1); }
 
   step(dt) {
     this.time += dt; this.tick++;
-    if (!this.lockSeason) { this.seasonT += dt; if (this.seasonT > this.DAY * this.SEASON_DAYS) { this.seasonT = 0; this.season = (this.season + 1) % 4; this.emit({ t: 'season', s: this.season }); } }
+    if (!this.lockSeason) { this.seasonT += dt; if (this.seasonT > this.DAY * this.SEASON_DAYS) { this.seasonT = 0; this.season = (this.season + 1) % 4; this.sky.left = Math.min(this.sky.left, 6); this.emit({ t: 'season', s: this.season }); } }
     this.stepWeather(dt); this.stepDisasters(dt); this.stepFires(dt);
     for (const v of this.villages) if (v.id === 0) v.step(dt); else if ((this.tick + v.id) % 3 === 0) v.step(dt * 3);
     if (this.tick % 20 === 0) { const v = this.home; const k = (this.tick / 20) % 81, cx = (v.x >> 5) + (k % 9 | 0) - 4, cz = (v.z >> 5) + Math.floor(k / 9) - 4; this.world.regrow(cx, cz, dt * 20 * 81, this.season === 3 ? 0.3 : 1); }
@@ -50,11 +51,25 @@ export class Game {
   }
   stepWeather(dt) {
     const w = this.weather, D = (t) => this.disasters.find((d) => d.type === t), winter = this.season === 3;
-    if ((this.nextRain -= dt) < 0) { this.rainFor = 16 + this.rng.next() * 22; this.nextRain = this.DAY * (0.9 + this.rng.next() * 2.2) * (this.season === 1 ? 1.8 : 1); } this.rainFor -= dt;
-    const wet = this.rainFor > 0 && !D('drought'), to = (k, v, r) => { w[k] += clamp(v - w[k], -r * dt, r * dt); };
-    to('rain', D('storm') || D('hurricane') ? 1 : D('blizzard') ? 1 : wet ? 0.45 : 0, 0.22); to('cloud', D('storm') || D('hurricane') ? 1 : D('blizzard') ? 0.85 : wet ? 0.6 : D('drought') ? 0 : 0.18, 0.2);
-    to('wind', D('hurricane') ? 1 : D('blizzard') ? 0.75 : D('storm') ? 0.55 : 0.15, 0.25); to('cold', D('blizzard') ? 1 : winter ? 0.3 : 0, 0.2); to('heat', D('drought') ? 1 : 0, 0.12); to('quake', D('quake') ? 1 : 0, 1.5);
+    const sky = this.sky, land = this.land, cold = snows(land), k = KINDS[sky.kind], still = !this.disasters.some((d) => ['storm', 'hurricane', 'blizzard', 'drought'].includes(d.type));
+    if ((sky.left -= dt) < 0) { const was = k; this.setSky(pickSky(land, this.season, this.rng, sky.kind)); if (was.rain && !was.snow && !KINDS[sky.kind].rain && this.hour > 7 && this.hour < 17.5) sky.bow = 16; } sky.bow = Math.max(0, sky.bow - dt);
+    if (k.thunder && still && this.rng.chance(dt * 0.07)) this.emit({ t: 'rumble' });
+    const to = (n, v, r) => { w[n] += clamp(v - w[n], -r * dt, r * dt); }, q = still ? k : {};
+    to('rain', D('storm') || D('hurricane') ? 1 : D('blizzard') ? 1 : D('drought') ? 0 : q.rain ?? 0, 0.16); to('cloud', D('storm') || D('hurricane') ? 1 : D('blizzard') ? 0.85 : D('drought') ? 0 : q.cloud ?? 0.2, 0.14);
+    to('wind', D('hurricane') ? 1 : D('blizzard') ? 0.75 : D('storm') ? 0.55 : q.wind ?? 0.15, 0.2); to('cold', D('blizzard') ? 1 : q.cold ?? (winter && cold ? 0.22 : 0), 0.2); to('heat', D('drought') ? 1 : q.heat ?? 0, 0.12); to('quake', D('quake') ? 1 : 0, 1.5); to('fog', q.fog ?? 0, 0.12); to('dust', q.dust ?? 0, 0.12);
+    // what stays on the ground: snow that builds up and melts, mud that dries
+    if (w.rain < 0.04 || D('storm') || D('hurricane')) w.snowing = false; if (D('blizzard') || (still && k.snow)) w.snowing = true; else if (q.rain) w.snowing = false;
+    const least = !cold ? 0 : winter ? 0.42 : land === 'cold' && this.season !== 1 ? 0.2 : 0, fall = w.snowing ? w.rain : 0; w.snow = clamp(w.snow + (fall ? fall * 0.035 * dt : 0) + (w.snow < least ? 0.06 * dt : fall ? 0 : -(winter && cold ? 0.004 : 0.05) * dt), 0, 1);
+    to('wet', !w.snowing && w.rain > 0.1 ? 1 : 0, w.rain > 0.1 ? 0.07 : 0.018 + w.heat * 0.05);
+    for (const m of this.snowmen) if (w.snow < 0.36) m.n -= dt * 0.03; if (this.snowmen.some((m) => m.n <= 0)) this.snowmen = this.snowmen.filter((m) => m.n > 0);
+    // one feast in the middle of every season
+    const sd = this.seasonT / this.DAY, h = this.hour; if (!this.feast && !this.lockSeason && this.feasted !== this.season && sd >= 1 && h > 15 && h < 17 && still && !this.fires.length && this.day > 1.5) { this.feasted = this.season; const [name, line] = (cold ? FEASTS : WARMFEASTS)[this.season]; this.feast = { name, s: this.season }; this.log(this.home, `${name}. ${line}`, true); this.emit({ t: 'feast', name, line, x: this.home.x, y: this.home.y, z: this.home.z }); }
+    if (this.feast && (h > 22.6 || h < 14 || !still)) this.feast = null;
   }
+  get land() { return this.world.home ?? 'temperate'; }
+  // The hour by the sun: winter days are short, summer days long.
+  get sunHour() { const K = snows(this.land) ? [1, 0.9, 1.02, 1.15] : [1, 0.96, 1, 1.05], s = this.season, f = clamp(this.seasonT / (this.DAY * this.SEASON_DAYS), 0, 1), m = f < 0.5 ? (K[(s + 3) % 4] + K[s]) / 2 + (K[s] - K[(s + 3) % 4]) * f : K[s] + (K[(s + 1) % 4] - K[s]) * (f - 0.5); return clamp(12 + (this.hour - 12) * m, 0, 23.999); }
+  setSky(kind, left) { const same = kind === this.sky.kind; this.sky.kind = kind; this.sky.left = left ?? this.DAY * (0.35 + this.rng.next() * 0.65) * (['shower', 'dust', 'fog'].includes(kind) ? 0.55 : 1); if (!same) this.emit({ t: 'sky', kind }); }
 
   // ---- disasters
   unleash(type, x, z) {
@@ -79,7 +94,7 @@ export class Game {
       }
       if (d.type === 'quake' && (d.next -= dt) < 0) { d.next = 0.5; for (const [v, b] of this.buildingsNear(d.x, d.z, 75)) if (!r.chance(v.resist('quake')) && r.chance(0.5)) v.damage(b, 3 + b.age); }
       if (d.type === 'meteor' && d.t >= 3 && !d.hit) { d.hit = true; this.crater(Math.round(d.x), Math.round(d.z)); }
-      if (d.t > d.dur) { d.over = true; const v = this.nearest(d.x, d.z); if (['storm', 'hurricane', 'blizzard', 'drought'].includes(d.type)) this.log(v, { storm: 'The storm has passed.', hurricane: 'The wind drops. People step outside and start counting.', blizzard: 'The snow stops. Doors are dug free.', drought: 'Rain at last.' }[d.type]); if (d.type === 'drought') this.nextRain = 0; }
+      if (d.t > d.dur) { d.over = true; const v = this.nearest(d.x, d.z); if (['storm', 'hurricane', 'blizzard', 'drought'].includes(d.type)) this.log(v, { storm: 'The storm has passed.', hurricane: 'The wind drops. People step outside and start counting.', blizzard: 'The snow stops. Doors are dug free.', drought: 'Rain at last.' }[d.type]); if (d.type === 'drought') this.setSky('rain', 40); }
     }
     if (this.disasters.some((d) => d.over)) this.disasters = this.disasters.filter((d) => !d.over);
   }
@@ -115,10 +130,10 @@ export class Game {
 
   // ---- the hand of god
   gift(k) { const v = this.home, n = k === 'food' ? 80 + v.pop * 3 : 70 + v.age * 40; v[k] += n; this.log(v, `A gift from the sky: ${Math.round(n)} ${k}.`); for (const p of v.people) p.cheer = 5; }
-  bless() { this.rainFor = 26; this.blessed = this.time + this.DAY; this.disasters = this.disasters.filter((d) => d.type !== 'drought'); for (const v of this.villages) for (const p of v.people) p.hp = 1; this.log(this.home, 'Warm rain falls, and everything grows.'); }
-  calm() { this.disasters = []; this.rainFor = 0; for (const f of this.fires) f.str = 0; this.log(this.home, 'The sky clears all at once.'); }
+  bless() { this.setSky('rain', 26); this.blessed = this.time + this.DAY; this.disasters = this.disasters.filter((d) => d.type !== 'drought'); for (const v of this.villages) for (const p of v.people) p.hp = 1; this.log(this.home, 'Warm rain falls, and everything grows.'); }
+  calm() { this.disasters = []; this.setSky('clear', this.DAY); for (const f of this.fires) f.str = 0; this.log(this.home, 'The sky clears all at once.'); }
   inspire() { const v = this.home; if (!v.study) return; const c = v.study.key === 'beyond' ? 300 : 0.3 * v.techCost(v.openTechs().find((t) => t.key === v.study.key)); v.learn(c); this.log(v, 'Somebody wakes in the night with an idea.'); }
-  setSeason(s) { this.season = s; this.seasonT = 0; this.emit({ t: 'season', s }); }
+  setSeason(s) { this.season = s; this.seasonT = 0; this.sky.left = Math.min(this.sky.left, 2); this.emit({ t: 'season', s }); }
   brush(kind, x, z, R = 4) {
     const W = this.world; x = Math.round(x); z = Math.round(z);
     if (kind === 'forest') { for (let i = 0; i < 6; i++) { const a = this.rng.next() * 6.283, d = this.rng.next() * R * 1.6, X = Math.round(x + Math.cos(a) * d), Z = Math.round(z + Math.sin(a) * d); let near = false; for (const t of W.treesNear(X, Z, 3)) if (t.alive) near = true; if (!near) W.plantTree(X, Z, this.rng.pick(['oak', 'birch', 'pine', 'cherry', 'oak'])); } return; }
@@ -126,6 +141,6 @@ export class Game {
   }
   welcome() { const v = this.home; v.arrive(3); }
 
-  save() { const o = { world: this.world.save(), villages: this.villages.map((v) => v.save()) }; for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'nextRain', 'player', 'seen']) o[k] = this[k]; return structuredClone(o); }
-  restore(d) { for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'nextRain', 'player', 'seen']) if (d[k] !== undefined) this[k] = d[k]; this.villages = d.villages.map((v) => Village.load(this, v)); for (const v of this.villages) for (const b of v.buildings) if (b.fire) { b.fire = 0; b.hurt = true; } }
+  save() { const o = { world: this.world.save(), villages: this.villages.map((v) => v.save()) }; for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'player', 'seen']) o[k] = this[k]; return structuredClone(o); }
+  restore(d) { for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'player', 'seen']) if (d[k] !== undefined) this[k] = d[k]; this.villages = d.villages.map((v) => Village.load(this, v)); for (const v of this.villages) for (const b of v.buildings) if (b.fire) { b.fire = 0; b.hurt = true; } }
 }

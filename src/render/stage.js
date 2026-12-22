@@ -28,7 +28,7 @@ export class Stage {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.92;
-    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(30, 1, 2, 1600);
+    this.scene = new THREE.Scene(); this.scene.fog = new THREE.Fog(0xdfe8ee, 5000, 9000); this.camera = new THREE.PerspectiveCamera(30, 1, 2, 1600);
     this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06; this.scene.add(this.sun, this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a5a, 1); this.scene.add(this.hemi);
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: C(0) }, b: { value: C(0) }, uNight: U.uNight, uTime: U.uTime }, vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: NOISE + 'uniform vec3 a,b; uniform float uNight,uTime; varying vec3 p; void main(){ vec3 n=normalize(p); float t=smoothstep(-.9,.55,n.y); vec3 c=mix(b*.80,mix(b,a,smoothstep(.35,1.,t)),smoothstep(0.,.45,t)); vec3 g=floor(n*130.); float s=step(.9975,h31(g+50.)); c+=s*uNight*vec3(.8,.85,1.)*(.5+.5*sin(uTime*2.+h31(g)*30.)); gl_FragColor=vec4(c,1.); }' })); this.sky.renderOrder = -10; this.sky.frustumCulled = false; this.scene.add(this.sky);
@@ -46,11 +46,11 @@ export class Stage {
   }
   resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, this.q.px); this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(pr); this.composer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.lens.uniforms.uRes.value.set(w * pr, h * pr); }
   // hour 0-24, w weather, focus centre, r radius
-  light(hour, w, x, y, z, r, flash) {
+  light(hour, w, x, y, z, r, flash, dist = 100, low = 0) {
     let i = 0; while (KEYS[i + 1][0] < hour) i++; const a = KEYS[i], b = KEYS[i + 1], t = smooth(0, 1, (hour - a[0]) / (b[0] - a[0])), m = (k) => a[k].clone().lerp(b[k], t), n = (k) => lerp(a[k], b[k], t);
     const gloom = clamp((w.cloud - 0.3) / 0.7, 0, 1), grey = C(0x6d7a88).multiplyScalar(0.35 + 0.65 * (1 - U.uNight.value)), top = m(1).lerp(grey, gloom * 0.8), hor = m(2).lerp(grey.clone().multiplyScalar(1.25), gloom * 0.7); if (w.heat > 0.05) hor.lerp(C(0xffcf8a), w.heat * 0.4);
-    this.sky.material.uniforms.a.value.copy(top); this.sky.material.uniforms.b.value.copy(hor); U.uSky.value.copy(top).lerp(hor, 0.5); this.sky.position.copy(this.camera.position);
-    const night = hour < 5.6 || hour > 19.4, ang = night ? ((hour + 24 - 19.4) % 24) / 10.2 : (hour - 5.6) / 13.8, az = lerp(-1.25, 1.25, ang) + 0.6, alt = Math.sin(ang * Math.PI) * 0.72 + 0.34;
+    this.sky.material.uniforms.a.value.copy(top); this.sky.material.uniforms.b.value.copy(hor); U.uSky.value.copy(top).lerp(hor, 0.5); U.uSkyC.value.copy(top).lerp(hor, 0.35).multiplyScalar(0.8); { const f = clamp(w.fog, 0, 1), F = this.scene.fog; F.color.copy(hor).lerp(C(w.dust > 0.1 ? 0xd9b482 : 0xe6ecef).multiplyScalar(0.18 + 0.82 * (1 - U.uNight.value)), w.dust > 0.1 ? 0.75 : 0.5); F.near = dist * lerp(4, 0.62, Math.sqrt(f)); F.far = dist * lerp(14, 2.0, Math.sqrt(f)); if (f > 0.01) { hor.lerp(F.color, f * 0.7); this.sky.material.uniforms.b.value.copy(hor); } } this.sky.position.copy(this.camera.position);
+    const night = hour < 5.6 || hour > 19.4, ang = night ? ((hour + 24 - 19.4) % 24) / 10.2 : (hour - 5.6) / 13.8, az = lerp(-1.25, 1.25, ang) + 0.6, alt = Math.sin(ang * Math.PI) * (0.72 - low * 0.24) + 0.34;
     const d = new THREE.Vector3(-Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt));
     this.sun.color.copy(m(3)); this.sun.intensity = n(4) * (1 - gloom * 0.72) + flash * 4; this.hemi.color.copy(m(5)); this.hemi.groundColor.set(0x9a8560).multiplyScalar(0.75); this.hemi.intensity = 1.35 * n(6) * (1 - gloom * 0.18) + flash * 1.5;
     const c = this.sun.shadow.camera, R = Math.max(40, r + 8), texel = 2 * R / this.q.shadow; if (c.right !== R) { c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 520; c.updateProjectionMatrix(); }
