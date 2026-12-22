@@ -355,10 +355,16 @@ export class Village {
   }
 
   // ---- what each person is doing
-  go(p, x, z, near = 1) {
-    const k = (x >> 2) + ',' + (z >> 2), far = (this.deadEnds ??= new Map()), now = this.game.time; if (far.get(k) > now) return false;
+  go(p, x, z, near = 1) { // a place counts as out of reach only from about where somebody failed to reach it
+    const k = (x >> 2) + ',' + (z >> 2) + ',' + (Math.floor(p.x) >> 4) + ',' + (Math.floor(p.z) >> 4), far = (this.deadEnds ??= new Map()), now = this.game.time; if (far.get(k) > now) return false;
     const path = findPath(this.w, this.x, this.z, Math.floor(p.x), Math.floor(p.z), x, z, { near, limit: 7000 + Math.hypot(p.x - x, p.z - z) * 90 }); if (!path) { if (far.size > 400) far.clear(); far.set(k, now + 90); return false; } if (this.streets) while (path.length > 1 && wayAt(this.w, ...path.at(-1)) % 2) path.pop(); // nobody stops in the road
      p.path = path; p.pi = Math.min(1, path.length - 1); return true; }
+  // Home for the night, however far. Whoever cannot find a way at first waits a little, then goes straight across.
+  homeward(p, x, z) {
+    const now = this.game.time; if (p.lost > now) return false; const px = Math.floor(p.x), pz = Math.floor(p.z); let path = findPath(this.w, this.x, this.z, px, pz, x, z, { near: 1, limit: 45000 });
+    if (!path) { p.lost = now + 6 + (p.id % 5); if ((p.astray = (p.astray ?? 0) + 1) < 3) return false; const n = Math.max(1, Math.abs(x - px), Math.abs(z - pz)); path = Array.from({ length: n + 1 }, (_, i) => [Math.round(px + (x - px) * i / n), Math.round(pz + (z - pz) * i / n)]); }
+    p.astray = 0; p.path = path; p.pi = Math.min(1, path.length - 1); return true;
+  }
   stepPerson(p, dt) {
     if (p.band) return;
     const G = this.game, hour = G.sunHour, W = this.w, air = G.weather;
@@ -378,7 +384,7 @@ export class Village {
     if (this.streets && wayAt(W, Math.floor(p.x), Math.floor(p.z)) % 2) { const x = Math.floor(p.x), z = Math.floor(p.z); let at = null, bd = 99; for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const d = Math.hypot(i, j); if (d < bd && wayAt(W, x + i, z + j) % 2 === 0 && W.occAt(x + i, z + j) !== BLOCKED && !W.isWater(x + i, z + j)) { bd = d; at = [x + i, z + j]; } } if (at) { p.path = [at]; p.pi = 0; return; } }
     if (seek) {
       const b = this.building(p.home); p.thought = danger ? 'Get inside!' : soaked && !night ? 'In before we are soaked!' : 'Heading home';
-      if (b && b.done && !b.fire) { if (p.homing) { p.homing = false; p.hidden = true; return; } const bp = this.plansOf(b); p.task = null; if (this.go(p, b.x + bp.door[0], b.z + bp.door[1], 1)) { p.homing = true; return; } p.hidden = true; return; }
+      if (b && b.done && !b.fire) { if (p.homing) { p.homing = false; p.hidden = true; return; } const bp = this.plansOf(b); p.task = null; if (this.homeward(p, b.x + bp.door[0], b.z + bp.door[1])) p.homing = true; else p.act = 'rest'; return; }
       if (Math.hypot(p.x - this.x, p.z - this.z) > 7 && !p.near) { p.near = this.go(p, this.x + (p.id % 5) - 2, this.z + 3, 2); } p.act = 'rest'; return;
     }
     p.homing = false; p.near = false;

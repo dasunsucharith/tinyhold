@@ -30,6 +30,13 @@ Each stage ends with a version that can be downloaded and played from the Releas
 **Stage 6: Release (1.0)**
 - The finished game on the Releases page, then on the website and on Steam.
 
+## New in 0.18.1
+
+- **People no longer vanish and reappear.** They walk in and out through front doors, and the doors swing open for them.
+- One person who could not find the way no longer makes a whole street disappear for the night.
+- Traders and messengers go in at a door when a journey ends, truck crews climb in and out at the truck, and soldiers walk home from where they stand.
+- Newcomers and people at the edge of the visible land come and go gradually, and nobody is left out of the picture in a large crowd.
+
 ## New in 0.18.0
 
 - **Water:** sunlight ripples over the bed, foam gathers in patches and threads, reflections are soft, and a low sun lays a path of light on the water.
