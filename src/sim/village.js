@@ -24,6 +24,7 @@ export class Village {
     this.people = []; this.buildings = []; this.roads = []; this.roadQ = []; this.lamps = []; this.nextId = 1; this.scars = {}; this.pit = null;
     this.tAlloc = 0; this.tCouncil = 6; this.tDay = 0; this.lostAt = -99; this.mindBusy = false; this.lastSay = ''; this.beyond = 0; this.fx = null; this.births = 0; this.deaths = 0;
     this.gov = 'elders'; this.lead = 0; this.temper = ''; this.unrest = 8; this.voteAt = 0; this.arms = 0; this.armsGot = 0; this.trial = null; this.rally = null; this.told = [];
+    this.flag = o.flag ?? o.id; this.lag = 0; this.lore = []; // whose banner flies here, how far behind its friends it is, and what those friends could teach it
   }
   get w() { return this.game.world; }
   get pop() { return this.people.length; }
@@ -83,12 +84,12 @@ export class Village {
     fx.build *= 1 + this.count('craft', true) * 0.15; fx.learn *= 1 + this.count('learn', true) * 0.25; fx.food *= 1 + this.beyond * 0.02;
     fx.health *= 1 + this.count('park', true) * 0.1; if (this.count('power', true)) fx.build *= 1.2;
     if (this.count('guard', true)) fx.resist.fire = 1 - (1 - (fx.resist.fire || 0)) * 0.7;
-    for (const m of [GOVS[this.gov]?.fx, TEMPERS[this.temper]?.law.fx]) for (const k in m) fx[k] *= m[k]; if (this.unrest > 60) fx.build *= 0.85;
+    for (const m of [GOVS[this.gov]?.fx, TEMPERS[this.temper]?.law.fx]) for (const k in m) fx[k] *= m[k]; if (this.unrest > 60) fx.build *= 0.85; fx.build *= 1 + this.lag * 0.35; fx.wood *= 1 + this.lag * 0.2; // friends send builders and tools
     this.fx = fx;
   }
   resist(d) { return this.fx.resist[d] || 0; }
   has(k) { return this.techs.includes(k); }
-  techCost(t) { const urgent = t.fx.resist && Object.keys(t.fx.resist).some((d) => this.scars[d]); return t.cost * (1.25 + t.age * 0.6) * (urgent ? 0.6 : 1); }
+  techCost(t) { const urgent = t.fx.resist && Object.keys(t.fx.resist).some((d) => this.scars[d]); return t.cost * (1.25 + t.age * 0.6) * (urgent ? 0.6 : 1) * (this.lore.includes(t.key) ? 0.55 : 1); }
   openTechs() { return TECHS.filter((t) => t.age === this.age && !this.has(t.key)); }
   progress() {
     const all = TECHS.filter((t) => t.age === this.age), known = all.filter((t) => this.has(t.key)).length, w = this.buildings.find((b) => b.role === 'wonder' && b.wage === this.age);
@@ -111,7 +112,7 @@ export class Village {
   }
   stepTrial(dt) {
     const T = this.trial; T.t += dt; if (T.t < T.dur) return; const arm = T.key.startsWith('arm:'), good = this.rng.next() < (arm ? 0.75 : 0.56) + (T.n - 1) * 0.28 + this.count('learn', true) * 0.03; this.trial = null; this.game.emit({ t: 'tried', ok: good, key: T.key, x: T.x, y: T.y, z: T.z, hot: arm || FIERY.has(T.key) });
-    if (!good) { this.trialN = T.n; const p = this.person(T.who); if (p) p.cheer = 0; if (arm) { this.armsGot = this.armsCost() * 0.85; this.log(`The first ${ARMS[this.arms].name.toLowerCase()} fail their test. Nobody is hurt, except in pride.`); } else { this.study.got = this.techCost(TECH[T.key]) * 0.84; this.log(`${FAILS[T.key] ?? 'It does not work.'} They will try again.`, true); } return; }
+    if (!good) { this.trialN = T.n; const p = this.person(T.who); if (p) p.cheer = 0; if (arm) { this.armsGot = this.armsCost() * 0.85; this.log(`The first ${ARMS[this.arms].name.toLowerCase()} fail their test. Nobody is hurt, except in pride.`); } else { if (this.study) this.study.got = this.techCost(TECH[T.key]) * 0.84; this.log(`${FAILS[T.key] ?? 'It does not work.'} They will try again.`, true); } return; }
     this.trialN = 0; if (arm) this.armed(); else { this.proven = true; this.learn(0.001); }
   }
   // ---- arms: studied quietly by the watch, faster when the neighbours are frightening
@@ -233,13 +234,8 @@ export class Village {
   layRoad(dt) {
     this.rq = (this.rq || 0) + dt * (6 + this.pop * 0.25);
     while (this.rq >= 1 && this.roadQ.length) {
-      this.rq--; const [x, z] = this.roadQ.shift(), W = this.w, mat = ROAD[this.age], known = this.roads.some((r) => r[0] === x && r[1] === z);
-      const tile = (tx, tz, m) => {
-        if (W.occAt(tx, tz) !== FREE) return false; const g = W.groundAt(tx, tz);
-        if (W.isWater(tx, tz)) { W.set(tx, WL, tz, B.PLANKD); W.set(tx, WL + 1, tz, this.age > 5 ? mat : B.PLANK); W.setGround(tx, tz, WL + 1); return true; }
-        if (g === WL + 1 && W.get(tx, WL - 1, tz) === B.WATER) { W.set(tx, g, tz, this.age > 5 ? mat : B.PLANK); return true; }
-        W.set(tx, g, tz, m); if (DECO[W.get(tx, g + 1, tz)]) W.set(tx, g + 1, tz, 0); return true;
-      };
+      this.rq--; const [x, z] = this.roadQ.shift(), mat = ROAD[this.age], known = this.roads.some((r) => r[0] === x && r[1] === z);
+      const tile = (tx, tz, m) => this.pave(tx, tz, m);
       if (tile(x, z, mat)) {
         if (!known) this.roads.push([x, z]);
         if (this.age >= 2) { tile(x + 1, z, mat); tile(x, z + 1, mat); }
@@ -247,6 +243,13 @@ export class Village {
         if (this.age >= 3 && (x * 7 + z * 13) % 11 === 0) this.lamp(x + (this.age > 5 ? 2 : -1), z + (this.age > 5 ? 2 : -1));
       }
     }
+  }
+  // One tile of road, or of bridge. Returns false where something already stands.
+  pave(x, z, m) {
+    const W = this.w; if (W.occAt(x, z) !== FREE) return false; const g = W.groundAt(x, z);
+    if (W.isWater(x, z)) { W.set(x, WL, z, B.PLANKD); W.set(x, WL + 1, z, this.age > 5 ? m : B.PLANK); W.setGround(x, z, WL + 1); return true; }
+    if (g === WL + 1 && W.get(x, WL - 1, z) === B.WATER) { W.set(x, g, z, this.age > 5 ? m : B.PLANK); return true; }
+    W.set(x, g, z, m); if (DECO[W.get(x, g + 1, z)]) W.set(x, g + 1, z, 0); return true;
   }
   lamp(x, z) {
     const W = this.w; if (W.occAt(x, z) !== FREE || W.isWater(x, z) || this.lamps.some((l) => Math.hypot(l[0] - x, l[1] - z) < 8)) return;
@@ -303,7 +306,7 @@ export class Village {
     if ((this.tDay -= dt) < 0) { this.tDay = G.DAY; this.daily(); }
     for (const p of this.people) this.eat(p, day);
     if (this.trial) this.stepTrial(dt); this.armory(dt); if ((this.tRule = (this.tRule ?? 2) - dt) < 0) { this.tRule = 5; this.rule(5 / G.DAY); } if (this.rally && G.time > this.rally.till) this.rally = null;
-    this.learn(dt * 0.012 * this.pop * this.fx.learn);
+    this.learn(dt * 0.012 * this.pop * this.fx.learn * (1 + this.lag * 0.6));
     for (const b of this.buildings) if (b.role === 'farm' && b.done) this.farmStep(b, dt);
     for (const p of [...this.people]) this.stepPerson(p, dt);
   }
@@ -340,10 +343,9 @@ export class Village {
     if (p.hidden) { if (!seek && !this.building(p.home)?.fire) { p.hidden = false; p.task = null; } else return; }
     p.moving = false; p.act = null;
     if (p.path) {
-      const [tx, tz] = p.path[p.pi], dx = tx + 0.5 - p.x, dz = tz + 0.5 - p.z, d = Math.hypot(dx, dz);
       const sp = 4.6 * this.fx.speed ** 0.5 * (danger || this.fires ? 1.5 : 1) * (this.isChild(p) ? 1.05 : 1) * (1 - air.cold * 0.3) * (1 - air.snow * 0.08 - air.wet * 0.05) * dt;
-      p.moving = true; p.dir = Math.atan2(dx, dz);
-      if (d <= sp) { p.x = tx + 0.5; p.z = tz + 0.5; if (++p.pi >= p.path.length) p.path = null; } else { p.x += dx / d * sp; p.z += dz / d * sp; }
+      p.moving = true; let left = sp; // far villages take longer steps, so one step may pass several corners
+      while (p.path && left > 0) { const [tx, tz] = p.path[p.pi], dx = tx + 0.5 - p.x, dz = tz + 0.5 - p.z, d = Math.hypot(dx, dz); if (d > 0.001) p.dir = Math.atan2(dx, dz); if (d <= left) { left -= d; p.x = tx + 0.5; p.z = tz + 0.5; if (++p.pi >= p.path.length) p.path = null; } else { p.x += dx / d * left; p.z += dz / d * left; left = 0; } }
       const gy = W.groundAt(Math.floor(p.x), Math.floor(p.z)) + 1; p.y += clamp(gy - p.y, -8 * dt, 8 * dt); if (Math.abs(gy - p.y) > 4) p.y = gy;
       if (seek && !p.homing) { p.path = null; p.task = null; }
       return;
@@ -395,7 +397,7 @@ export class Village {
       }
       case 'wood': {
         let best = null, bd = 1e9; for (const t of W.treesNear(this.x, this.z, 70)) { if (!t.alive || t.sapling || (t.by && t.by > this.game.time)) continue; const d = Math.hypot(t.x - p.x, t.z - p.z) * 0.6 + Math.hypot(t.x - this.x, t.z - this.z); if (d < bd) { bd = d; best = t; } }
-        if (!best) break; best.by = this.game.time + 30; if (set({ k: 'chop', t: 4.5 / Math.sqrt(this.fx.wood), act: 'chop', tree: [best.x, best.z], face: [best.x, best.z] }, best.x, best.z, 1)) { p.thought = 'This one will do'; return true; } break;
+        if (!best) { const a = r.next() * 6.283, d = 16 + r.next() * 26; p.thought = 'No trees left. Branches, then'; if (set({ k: 'sticks', t: 4, act: 'dig' }, Math.round(this.x + Math.cos(a) * d), Math.round(this.z + Math.sin(a) * d), 2)) return true; break; } best.by = this.game.time + 30; if (set({ k: 'chop', t: 4.5 / Math.sqrt(this.fx.wood), act: 'chop', tree: [best.x, best.z], face: [best.x, best.z] }, best.x, best.z, 1)) { p.thought = 'This one will do'; return true; } break;
       }
       case 'stone': { const c = this.pitCell(); if (c && set({ k: 'dig', t: 5 / Math.sqrt(this.fx.stone), act: 'dig', cell: c, face: c }, c[0], c[1], 1)) { p.thought = 'Solid stone down here'; return true; } break; }
       case 'learn': {
@@ -435,6 +437,7 @@ export class Village {
       case 'chop': { let tr = null; for (const q of W.treesNear(t.tree[0], t.tree[1], 0)) tr = q; if (tr?.alive) { G.fell(tr, tr.x + 0.5 - p.x, tr.z + 0.5 - p.z); p.carry = { k: 'wood', n: 7 * this.fx.wood }; this.replant(tr); } break; }
       case 'dig': { const [x, z, l] = t.cell; if (l < 0) { G.emit({ t: 'dust', x, y: W.groundAt(x, z) + 1, z }); p.carry = { k: 'stone', n: 5 * this.fx.stone }; break; } const y = (this.pit?.y ?? W.groundAt(x, z)) - l - 1; if (this.pit && W.groundAt(x, z) > y) W.setColumn(x, z, y, l < 1 ? B.DIRT : (x * 3 + z * 5) % 7 === 0 ? B.GRAVEL : B.STONE, true); G.emit({ t: 'dust', x, y: y + 1, z }); p.carry = { k: 'stone', n: 5 * this.fx.stone }; break; }
       case 'tend': { const b = this.building(t.b); if (!b) break; if (b.grow >= 1) { b.grow = 0; p.carry = { k: 'food', n: 40 * this.fx.food }; } else b.grow += 0.05 * G.growth(this, b); break; }
+      case 'sticks': p.carry = { k: 'wood', n: 3 * this.fx.wood }; break;
       case 'forage': p.carry = { k: 'food', n: snows(this.land) && G.season === 3 ? 2.6 : 5 }; break;
       case 'fish': p.carry = { k: 'food', n: G.weather.rain > 0.1 ? 5.5 : 4.2 }; G.emit({ t: 'splash', x: t.face[0], y: WL + 0.8, z: t.face[1], small: 1 }); break;
       case 'splash': G.emit({ t: 'splash', x: t.face[0], y: WL + 0.8, z: t.face[1] }); p.cheer = 2; break;

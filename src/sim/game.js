@@ -4,6 +4,8 @@ import { World, WL, CS, FREE } from '../world/world.js';
 import { B, DECO } from '../world/blocks.js';
 import { Village } from './village.js';
 import { Realm } from './realm.js';
+import { TECHS } from './ages.js';
+import { RULES } from './history.js';
 
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 export const DISASTERS = {
@@ -11,7 +13,8 @@ export const DISASTERS = {
 };
 import { landOf } from './lands.js';
 import { KINDS, YIELD, FEASTS, WARMFEASTS, pickSky, snows } from './sky.js';
-const NAMES = ['Tinyhold', 'Mossford', 'Larkmere', 'Copperdell', 'Wrenfield', 'Alderwick', 'Pebblebrook'];
+const NAMES = ['Tinyhold', 'Mossford', 'Larkmere', 'Copperdell', 'Wrenfield', 'Alderwick', 'Pebblebrook', 'Thistledown', 'Harrowgate', 'Silverfen', 'Oakhollow', 'Duskwater', 'Marrowby', 'Hollin Cross', 'Eastmarch', 'Fernhythe', 'Stonewell', 'Goldmoor', 'Kettlebay', 'Ravenscar'];
+const PEOPLES = 6; // how many begin; others are founded along the way
 
 export class Game {
   constructor(seed, load, home) {
@@ -29,17 +32,30 @@ export class Game {
   emit(e) { if (this.events.length < 600) this.events.push(e); }
   // Down comes a tree: the world forgets it, and whoever is watching sees which way it went.
   fell(t, dx = 0, dz = 0, wind = false) { if (!t.alive) return; this.emit({ t: 'fell', x: t.x, y: t.y, z: t.z, type: t.type, v: t.v, sap: t.sapling, dx, dz, wind }); this.world.fellTree(t); }
-  log(v, text, big) { const e = { id: (this.chronicle.at(-1)?.id ?? 0) + 1, v: v?.id ?? 0, year: v ? v.year() : '', text, big }; this.chronicle.push(e); if (this.chronicle.length > 160) this.chronicle.shift(); if (!v || v.id === 0) this.emit({ t: 'log', e }); }
+  log(v, text, big) { const e = { id: (this.chronicle.at(-1)?.id ?? 0) + 1, v: v?.id ?? 0, year: v ? v.year() : '', text, big }; this.chronicle.push(e); if (this.chronicle.length > 260) { const i = this.chronicle.findIndex((q) => q.v !== 0); this.chronicle.splice(i < 0 || i > 200 ? 0 : i, 1); } if (!v || v.id === 0) this.emit({ t: 'log', e }); }
 
   settle(seed) {
     const home = new Village(this, { id: 0, name: NAMES[0], x: 0, z: 0, cap: 150, hue: 0, land: this.world.home, seed: seed * 13 + 1 }); this.villages.push(home); home.found(6);
-    // neighbours beyond the hills
-    for (let i = 1, t = 0; i < 3 && t < 400; t++) {
-      const a = hash2(t, 5, seed) * 6.283, d = 210 + hash2(t, 6, seed) * 90, x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d); if (this.villages.some((v) => Math.hypot(v.x - x, v.z - z) < 170)) continue;
-      const W = this.world, g = W.height(x, z); if (g <= WL + 1 || g > 44) continue; let ok = 0; for (let k = 0; k < 24; k++) { const q = k / 24 * 6.283, r = 8 + (k % 3) * 9, h = W.height(Math.round(x + Math.cos(q) * r), Math.round(z + Math.sin(q) * r)); if (h > WL && Math.abs(h - g) < 6) ok++; } if (ok < 20) continue;
-      const v = new Village(this, { id: i, name: NAMES[1 + ((seed + i * 2) % 6)], x, z, cap: 46, hue: i, land: landOf(W.biome(x, z)), seed: seed * 17 + i }); this.villages.push(v); v.found(6); i++;
-    }
+    this.peoples(PEOPLES);
     this.log(home, 'Six people stop walking. This place, they say. Here.', true);
+  }
+
+  // Neighbours beyond the hills: two close by, the rest further out.
+  peoples(want, age = 0) {
+    const seed = this.world.seed; for (let t = 0; t < 900 && this.villages.length < want; t++) {
+      const near = this.villages.length < 3, a = hash2(t, 5, seed) * 6.283, d = near ? 210 + hash2(t, 6, seed) * 90 : 260 + hash2(t, 6, seed) * 230, x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d); if (this.landFit(x, z)) this.townAt(x, z, { age: Math.max(0, age - (t % 2)), n: age ? 12 : 6 });
+    }
+  }
+  // Open, dry, fairly level, and not on anybody's doorstep.
+  landFit(x, z, gap = 170) {
+    if (this.villages.some((v) => Math.hypot(v.x - x, v.z - z) < gap)) return false; const W = this.world, g = W.height(x, z); if (g <= WL + 1 || g > 44) return false;
+    let ok = 0; for (let k = 0; k < 24; k++) { const q = k / 24 * 6.283, r = 8 + (k % 3) * 9, h = W.height(Math.round(x + Math.cos(q) * r), Math.round(z + Math.sin(q) * r)); if (h > WL && Math.abs(h - g) < 6) ok++; } if (ok < 20) return false;
+    return true;
+  }
+  townAt(x, z, { age = 0, n = 6, from = null } = {}) {
+    const i = this.villages.length, seed = this.world.seed, free = NAMES.filter((q) => !this.villages.some((v) => v.name === q)), v = new Village(this, { id: i, name: free[Math.floor(hash2(i, 8, seed) * free.length)] ?? `New ${NAMES[i % NAMES.length]}`, x, z, cap: 46, hue: i, land: landOf(this.world.biome(x, z)), seed: seed * 17 + i, flag: from ? from.flag : i });
+    if (from) { v.techs = [...from.techs]; age = from.age; v.arms = from.arms; v.gov = from.gov; } else if (age) { v.techs = TECHS.filter((t) => t.age < age).map((t) => t.key); v.arms = age * 2; v.gov = RULES[age][0]; }
+    v.age = age; v.food += age * 40; v.wood += age * 70; v.stone += age * 70; this.villages.push(v); v.found(n); return v;
   }
 
   danger(v) { return this.disasters.some((d) => ['hurricane', 'blizzard', 'storm'].includes(d.type) && Math.hypot(d.x - v.x, d.z - v.z) < 130 && d.t > 2 && !(d.type === 'storm' && this.fires.some((f) => f.v === v.id))); }
@@ -49,9 +65,11 @@ export class Game {
     this.time += dt; this.tick++;
     if (!this.lockSeason) { this.seasonT += dt; if (this.seasonT > this.DAY * this.SEASON_DAYS) { this.seasonT = 0; this.season = (this.season + 1) % 4; this.sky.left = Math.min(this.sky.left, 6); this.emit({ t: 'season', s: this.season }); } }
     this.stepWeather(dt); this.stepDisasters(dt); this.stepFires(dt);
-    for (const v of this.villages) if (v.id === 0) v.step(dt); else if ((this.tick + v.id) % 3 === 0) v.step(dt * 3);
+    for (const v of this.villages) if (v.id === 0) v.step(dt); else if ((this.tick + v.id) % 4 === 0) v.step(dt * 4);
     this.realm.step(dt);
-    if (this.tick % 20 === 0) { const v = this.home; const k = (this.tick / 20) % 81, cx = (v.x >> 5) + (k % 9 | 0) - 4, cz = (v.z >> 5) + Math.floor(k / 9) - 4; this.world.regrow(cx, cz, dt * 20 * 81, this.season === 3 ? 0.3 : 1); }
+    if (this.tick % 20 === 0) { const v = this.home; const k = (this.tick / 20) % 81, cx = (v.x >> 5) + (k % 9 | 0) - 4, cz = (v.z >> 5) + Math.floor(k / 9) - 4; this.world.regrow(cx, cz, dt * 20 * 81, this.season === 3 ? 0.3 : 1);
+      // the neighbours' woods grow back too: one patch at a time, village after village
+      const n = this.villages.length - 1; if (n) { const q = this.tick / 20, o = this.villages[1 + q % n], j = Math.floor(q / n) % 25; this.world.regrow((o.x >> 5) + j % 5 - 2, (o.z >> 5) + Math.floor(j / 5) - 2, dt * 20 * 25 * n, this.season === 3 ? 0.3 : 1); } }
     if (this.trouble !== 'calm' && this.day > 5 && !this.disasters.length && this.tick % 100 === 0 && this.rng.chance(dt * 100 / this.DAY * (this.trouble === 'harsh' ? 0.4 : 0.11))) { const s = this.season, pool = s === 3 ? ['blizzard', 'blizzard', 'quake'] : s === 1 ? ['drought', 'wildfire', 'storm', 'hurricane'] : ['storm', 'hurricane', 'quake', 'storm']; this.unleash(this.rng.pick(pool)); }
   }
   stepWeather(dt) {
@@ -147,5 +165,5 @@ export class Game {
   welcome() { const v = this.home; v.arrive(3); }
 
   save() { const o = { world: this.world.save(), villages: this.villages.map((v) => v.save()), realm: this.realm.save() }; for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'player', 'seen']) o[k] = this[k]; return structuredClone(o); }
-  restore(d) { for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'player', 'seen']) if (d[k] !== undefined) this[k] = d[k]; this.villages = d.villages.map((v) => Village.load(this, v)); const at = new Set(this.realm.bands.map((b) => b.id)); for (const v of this.villages) for (const p of v.people) if (p.band && !at.has(p.band)) { p.band = 0; p.hidden = false; } for (const v of this.villages) for (const b of v.buildings) if (b.fire) { b.fire = 0; b.hurt = true; } }
+  restore(d) { for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'player', 'seen']) if (d[k] !== undefined) this[k] = d[k]; this.villages = d.villages.map((v) => Village.load(this, v)); const at = new Set(this.realm.bands.map((b) => b.id)); if (this.villages.length < PEOPLES) this.peoples(PEOPLES, Math.max(0, this.home.age - 1)); for (const v of this.villages) for (const p of v.people) if (p.band && !at.has(p.band)) { p.band = 0; p.hidden = false; } for (const v of this.villages) for (const b of v.buildings) if (b.fire) { b.fire = 0; b.hurt = true; } }
 }

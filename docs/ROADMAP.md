@@ -1,5 +1,14 @@
 # Where things stand
 
+## New in 0.8.0
+
+- A fuller world: six peoples to begin with, and room for fourteen towns. Older saves gain new neighbours too.
+- Nobody is left behind: friends share what they know, and help more the further behind a town is. From the Industrial Age, messages by wire reach everybody.
+- Roads join friendly towns: a path, then paving, then a telegraph line beside it, then a fast road.
+- Towns expand. Crowded ones send settlers to found another town under the same flag, and neighbours may dispute the land. The player can send settlers from the World panel.
+- A town can change flags after a lost war, or declare independence when it is unhappy. The player's first village is never taken.
+- Fixed: neighbours could run out of trees and stay in one age for good.
+
 ## New in 0.7.0
 
 - Air: corner shading, sunbeams through trees, mist that lies low and drifts, warm light and cool shade.
