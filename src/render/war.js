@@ -100,3 +100,4 @@ export class War {
   }
 }
 const K7 = K(0x77706a);
+for (const c of FIRE) c.fire = true;

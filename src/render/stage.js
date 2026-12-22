@@ -1,7 +1,7 @@
 // Renderer, sky, light, the wooden plinth, and the lens that makes it feel like a miniature.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ScenePass } from './air.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -10,14 +10,14 @@ import { BASE } from './terrain.js';
 import { WL } from '../world/world.js';
 import { clamp, lerp, smooth } from '../core/noise.js';
 
-export const QUALITY = { low: { mirror: 0, px: 1, shadow: 2048, aa: 0, maxR: 96, bloom: false, blur: 0.6, deco: 45 }, medium: { mirror: 0.3, px: 1.25, shadow: 3072, aa: 4, maxR: 128, bloom: true, blur: 1, deco: 75 }, high: { mirror: 0.42, px: 1.75, shadow: 4096, aa: 4, maxR: 168, bloom: true, blur: 1, deco: 110 } };
+export const QUALITY = { low: { air: 0, mirror: 0, px: 1, shadow: 2048, aa: 0, maxR: 96, bloom: false, blur: 0.6, deco: 45 }, medium: { air: 1, mirror: 0.3, px: 1.25, shadow: 3072, aa: 4, maxR: 128, bloom: true, blur: 1, deco: 75 }, high: { air: 2, mirror: 0.42, px: 1.75, shadow: 4096, aa: 4, maxR: 168, bloom: true, blur: 1, deco: 110 } };
 const Lens = {
   uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2() }, uBlur: { value: 1 }, uFlash: U.uFlash, uFade: { value: 1 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: /* glsl */`uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uBlur,uFlash,uFade; varying vec2 vUv;
-  void main(){ float d=abs(vUv.y-.47); float r=smoothstep(.17,.56,d)*uBlur*uRes.y*.0085; vec3 c=texture2D(tDiffuse,vUv).rgb; float w=1.;
+  vertexShader: 'varying vec2 vUv0; void main(){ vUv0=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: /* glsl */`uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uBlur,uFlash,uFade; varying vec2 vUv0;
+  uniform float uHeat,uTime,uNight; void main(){ vec2 vUv=vUv0; vUv+=vec2(sin(vUv.y*90.+uTime*3.1),cos(vUv.x*70.+uTime*2.3))*.00055*smoothstep(.55,1.,uHeat)*(1.-uNight); float d=abs(vUv.y-.47); float r=smoothstep(.17,.56,d)*uBlur*uRes.y*.0085; vec3 c=texture2D(tDiffuse,vUv).rgb; float w=1.;
     if(r>.4){ for(int i=1;i<26;i++){ float f=float(i); float a=f*2.39996; float q=sqrt(f/25.)*r; vec3 s=texture2D(tDiffuse,vUv+vec2(cos(a),sin(a))*q/uRes).rgb; float k=1.+min(dot(s,vec3(.3)),3.)*.6; c+=s*k; w+=k; } } c/=w;
-    float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.02); vec2 v=vUv-.5; c*=1.-dot(v,v)*.52; c+=vec3(.75,.8,1.)*uFlash*.10; gl_FragColor=vec4(c*uFade,1.); }`,
+    float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.09); c*=mix(vec3(.95,.985,1.05),vec3(1.035,1.,.955),smoothstep(.04,.75,l)); /* cool shade, warm light */ vec2 v=vUv-.5; c*=1.-dot(v,v)*.52; c+=vec3(.75,.8,1.)*uFlash*.10; gl_FragColor=vec4(c*uFade,1.); }`,
 };
 const C = (h) => new THREE.Color(h), KEYS = [ // hour, sky top, horizon, sun colour, sun power, ambient colour, ambient power
   [0, C(0x0a1230), C(0x24335f), C(0x8fb0ff), 0.85, C(0x5a78c0), 0.95], [4.8, C(0x17204a), C(0x5b5480), C(0x9fb4ff), 0.5, C(0x6a78b8), 0.9], [6.3, C(0x6f8fc4), C(0xffc79a), C(0xffb070), 1.9, C(0xc9b6d8), 1.15],
@@ -30,9 +30,12 @@ export class Stage {
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.92;
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.Fog(0xdfe8ee, 5000, 9000); this.camera = new THREE.PerspectiveCamera(30, 1, 2, 1600);
-    this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06; this.scene.add(this.sun, this.sun.target);
-    this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a5a, 1); this.scene.add(this.hemi);
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: C(0) }, b: { value: C(0) }, uNight: U.uNight, uTime: U.uTime }, vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: NOISE + 'uniform vec3 a,b; uniform float uNight,uTime; varying vec3 p; void main(){ vec3 n=normalize(p); float t=smoothstep(-.9,.55,n.y); vec3 c=mix(b*.80,mix(b,a,smoothstep(.35,1.,t)),smoothstep(0.,.45,t)); vec3 g=floor(n*130.); float s=step(.9975,h31(g+50.)); c+=s*uNight*vec3(.8,.85,1.)*(.5+.5*sin(uTime*2.+h31(g)*30.)); gl_FragColor=vec4(c,1.); }' })); this.sky.renderOrder = -10; this.sky.frustumCulled = false; this.scene.add(this.sky);
+    this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06; this.sun.layers.enable(1); this.scene.add(this.sun, this.sun.target);
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a5a, 1); this.hemi.layers.enable(1); this.scene.add(this.hemi);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: C(0) }, b: { value: C(0) }, uNight: U.uNight, uTime: U.uTime, uSun: U.uSun, uSunC: U.uSunC, uCloud: U.uCloud, uDrift: U.uDrift }, vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: NOISE + `uniform vec3 a,b,uSun,uSunC; uniform float uNight,uTime,uCloud; uniform vec2 uDrift; varying vec3 p; void main(){ vec3 n=normalize(p); float t=smoothstep(-.9,.55,n.y); vec3 c=mix(b*.80,mix(b,a,smoothstep(.35,1.,t)),smoothstep(0.,.45,t)); float cl=1.-smoothstep(.35,.8,uCloud); vec3 q=n*150.,g=floor(q); float hs=h31(g+50.),s=step(.994,hs)*smoothstep(.42,.05,length(fract(q)-.5)); float band=exp(-pow(dot(n,normalize(vec3(.5,.42,-.75)))*3.4,2.)),mk=vn(n.xz*9.+n.y*5.)*.6+vn(n.xz*23.)*.4; c+=uNight*cl*(s*mix(vec3(1.,.82,.66),vec3(.72,.84,1.),h31(g+9.))*(.7+.5*sin(uTime*(1.5+hs*2.)+hs*900.))*1.4+band*mk*mk*vec3(.16,.17,.28));
+          float mu=dot(n,uSun),day=1.-uNight; c+=uSunC*day*(pow(max(mu,0.),7.)*.055+pow(max(mu,0.),90.)*.22)*(1.-uCloud*.6)+uSunC*day*smoothstep(.9993,.9997,mu)*9.*cl;
+          float md=smoothstep(.99915,.9994,mu); c=mix(c,vec3(.95,.96,1.)*(1.05+.5*vn(n.xy*160.)),md*uNight*cl); c+=vec3(.35,.42,.62)*uNight*cl*pow(max(mu,0.),160.)*.7;
+          if(n.y>.03){ vec2 cp=n.xz/(n.y+.12)*2.2+uDrift*.004; float ci=vn(cp*vec2(1.,3.2)+vn(cp*2.)*1.4)*.62+vn(cp*vec2(3.1,8.))*.38; c=mix(c,b*1.12+uSunC*.03*day,smoothstep(.50,.86,ci)*.42*smoothstep(.03,.3,n.y)*(.35+.65*day)); } gl_FragColor=vec4(c,1.); }` })); this.sky.renderOrder = -10; this.sky.frustumCulled = false; this.scene.add(this.sky);
     // plinth
     this.base = new THREE.Group(); const wood = new THREE.MeshLambertMaterial({ color: 0x5a3a26 }), dark = new THREE.MeshLambertMaterial({ color: 0x35221a }), brass = new THREE.MeshLambertMaterial({ color: 0xc89b4a, emissive: 0x2a1a05 });
     const cyl = (r0, r1, h, y, m) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 128), m); q.position.y = y; q.receiveShadow = true; this.base.add(q); };
@@ -42,21 +45,22 @@ export class Stage {
   }
   setQuality(q) {
     this.qname = q; this.q = QUALITY[q]; U.uDetail.value = 1; this.sun.shadow.mapSize.setScalar(this.q.shadow); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.composer?.dispose();
-    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.q.aa }); this.composer = new EffectComposer(this.renderer, rt); this.composer.addPass(new RenderPass(this.scene, this.camera));
-    if (this.q.bloom) this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.7, 1.05)); this.lens = new ShaderPass(Lens); this.lens.uniforms.uFlash = U.uFlash; this.composer.addPass(this.lens); this.composer.addPass(new OutputPass()); this.resize();
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.q.aa, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }); this.composer = new EffectComposer(this.renderer, rt); this.pass?.dispose(); this.composer.addPass((this.pass = new ScenePass(this.scene, this.camera, this.sun, this.q)));
+    if (this.q.bloom) this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.36, 0.75, 1.05)); this.lens = new ShaderPass(Lens); for (const k of ['uFlash', 'uHeat', 'uTime', 'uNight']) this.lens.uniforms[k] = U[k]; this.composer.addPass(this.lens); this.composer.addPass(new OutputPass()); this.resize();
   }
   resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, this.q.px); this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(pr); this.composer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.lens.uniforms.uRes.value.set(w * pr, h * pr); }
   // hour 0-24, w weather, focus centre, r radius
   light(hour, w, x, y, z, r, flash, dist = 100, low = 0) {
     let i = 0; while (KEYS[i + 1][0] < hour) i++; const a = KEYS[i], b = KEYS[i + 1], t = smooth(0, 1, (hour - a[0]) / (b[0] - a[0])), m = (k) => a[k].clone().lerp(b[k], t), n = (k) => lerp(a[k], b[k], t);
     const gloom = clamp((w.cloud - 0.3) / 0.7, 0, 1), grey = C(0x6d7a88).multiplyScalar(0.35 + 0.65 * (1 - U.uNight.value)), top = m(1).lerp(grey, gloom * 0.8), hor = m(2).lerp(grey.clone().multiplyScalar(1.25), gloom * 0.7); if (w.heat > 0.05) hor.lerp(C(0xffcf8a), w.heat * 0.4);
-    this.sky.material.uniforms.a.value.copy(top); this.sky.material.uniforms.b.value.copy(hor); U.uSky.value.copy(top).lerp(hor, 0.5); U.uSkyC.value.copy(top).lerp(hor, 0.35).multiplyScalar(0.8); { const f = clamp(w.fog, 0, 1), F = this.scene.fog; F.color.copy(hor).lerp(C(w.dust > 0.1 ? 0xd9b482 : 0xe6ecef).multiplyScalar(0.18 + 0.82 * (1 - U.uNight.value)), w.dust > 0.1 ? 0.75 : 0.5); F.near = dist * lerp(4, 0.62, Math.sqrt(f)); F.far = dist * lerp(14, 2.0, Math.sqrt(f)); if (f > 0.01) { hor.lerp(F.color, f * 0.7); this.sky.material.uniforms.b.value.copy(hor); } } this.sky.position.copy(this.camera.position);
+    this.sky.material.uniforms.a.value.copy(top); this.sky.material.uniforms.b.value.copy(hor); U.uSky.value.copy(top).lerp(hor, 0.5); U.uSkyC.value.copy(top).lerp(hor, 0.35).multiplyScalar(0.8); { const f = clamp(w.fog, 0, 1), F = this.scene.fog; F.color.copy(hor).lerp(C(w.dust > 0.1 ? 0xd9b482 : 0xe6ecef).multiplyScalar(0.18 + 0.82 * (1 - U.uNight.value)), w.dust > 0.1 ? 0.75 : 0.5); const thin = this.pass?.deep ? 3.2 : 1; F.near = dist * lerp(4, 0.62 * thin, Math.sqrt(f)); F.far = dist * lerp(14, 2.0 * thin, Math.sqrt(f)); if (f > 0.01) { hor.lerp(F.color, f * 0.7); this.sky.material.uniforms.b.value.copy(hor); } } this.sky.position.copy(this.camera.position);
     const night = hour < 5.6 || hour > 19.4, ang = night ? ((hour + 24 - 19.4) % 24) / 10.2 : (hour - 5.6) / 13.8, az = lerp(-1.25, 1.25, ang) + 0.6, alt = Math.sin(ang * Math.PI) * (0.72 - low * 0.24) + 0.34;
     const d = new THREE.Vector3(-Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt));
     this.sun.color.copy(m(3)); this.sun.intensity = n(4) * (1 - gloom * 0.72) + flash * 4; this.hemi.color.copy(m(5)); this.hemi.groundColor.set(0x9a8560).multiplyScalar(0.75); this.hemi.intensity = 1.35 * n(6) * (1 - gloom * 0.18) + flash * 1.5;
     const c = this.sun.shadow.camera, R = Math.max(40, r + 8), texel = 2 * R / this.q.shadow; if (c.right !== R) { c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 520; c.updateProjectionMatrix(); }
     const sx = Math.round(x / texel) * texel, sz = Math.round(z / texel) * texel; this.sun.target.position.set(sx, y, sz); this.sun.position.set(sx + d.x * 260, y + d.y * 260, sz + d.z * 260);
     this.base.position.set(x, 0, z); this.base.scale.set(r, 1, r); U.uNight.value = 1 - smooth(5.2, 7, hour) + smooth(18, 19.8, hour); U.uSun.value.copy(d); U.uSunC.value.copy(this.sun.color).multiplyScalar(this.sun.intensity);
+    { const low1 = 1 - smooth(0.35, 0.95, d.y), f = clamp(w.fog, 0, 1), wet = w.snowing ? w.rain * 0.8 : w.rain, day = 1 - U.uNight.value; U.uFocus.value = dist; U.uMist.value.set(0.0012 + low1 * 0.0035 + f * 2.1 / Math.max(dist, 45) + wet * 0.003, lerp(9, 6, f), 0.9, 0.0006 + low1 * 0.0012 + wet * 0.0022 + f * 0.12 / Math.max(dist, 45) + w.dust * 0.012 + w.heat * 0.0008); U.uFogC.value.copy(hor).multiplyScalar(0.78).lerp(C(w.dust > 0.1 ? 0xd9a868 : 0xd5dfe6).multiplyScalar(0.12 + 0.72 * day), Math.max(f * 0.5, w.dust * 0.8)); }
   }
   // What the water mirrors: the land and trees seen from below its surface, small and every other frame.
   reflect(terrain) {

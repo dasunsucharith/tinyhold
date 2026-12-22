@@ -48,3 +48,16 @@ The simulation, saves and building plans still use whole blocks. Only `src/world
 - `waterMaterial` layers three moving samples of one baked ripple texture. `Stage.reflect` draws the land from below the surface into a small target every other frame; low quality skips it.
 - `cloudCov` is the single map of the clouds. The cloud layer, its shadows and its reflections all read it, so they always agree. The layer is marched in 18 steps inside the visible disc.
 - `src/render/physics.js` is for show only and never feeds back into the simulation. Bodies are capped at 460 and sleep once still; ten trees can fall at once. A falling tree is built by the same mesh worker as the standing one, and turned by its own matrix while its colours stay put.
+
+## How a frame is drawn (0.7.0)
+
+`render/air.js` draws the scene in stages, using camera layers:
+
+1. Layer 0, everything solid, with depth kept.
+2. Half size: corner shading and a march through the air (mist and sunbeams, using the shadow map), smoothed, then laid over the solid scene.
+3. Layer 1: water, rain, snow and particles. These read the solid scene's depth and colour (`U.uDepth`, `U.uScene`) for soft edges and refraction.
+4. Layer 2: clouds, at half size.
+
+The `low` setting skips stage 2 and all depth reads (`U.uDeep` is 0). Anything new and see-through must go on layer 1.
+
+`render/fx.js` holds every particle as one batch of camera-facing cards. Call `actors.puff()`; the look follows from how it moves, or pass `k`. Call `actors.lamp()` each frame for firelight; only the three strongest are lit.

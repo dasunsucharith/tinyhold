@@ -1,5 +1,13 @@
 # Where things stand
 
+## New in 0.7.0
+
+- Air: corner shading, sunbeams through trees, mist that lies low and drifts, warm light and cool shade.
+- Particles: lit, billowing smoke; real flames; sparks, drops and glows. Fires light the ground and the people around them.
+- Water: you see the bed bend through it, deep water swallows light, softer cloud reflections, damp sand and sun glitter.
+- Sky: fuller clouds with bright rims and dark storm bases, a sun disc, moon, milky way, twinkling stars and high wisps.
+- Weather: rain and snow in gusts, forked lightning that lights the land, wet ground that shines, snow that glitters.
+
 ## New in 0.6.0
 
 - People are sculpted: real proportions, faces that blink and speak, hands, hair, folded cloth, and dress by age and land. Birds have feathered wings, tails and beaks in 24 kinds, and peck, perch and burst into flight. Animals have fuller bodies and legs.

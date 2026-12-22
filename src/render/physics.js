@@ -105,3 +105,4 @@ const V = new THREE.Vector3(), AX = new THREE.Vector3(), Q = new THREE.Matrix4()
 function norm(q) { const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; q[0] /= l; q[1] /= l; q[2] /= l; q[3] /= l; }
 function spin(q, x, y, z, dt) { const [a, b, c, d] = q, h = dt / 2; q[0] += h * (x * d + y * c - z * b); q[1] += h * (y * d + z * a - x * c); q[2] += h * (z * d + x * b - y * a); q[3] -= h * (x * a + y * b + z * c); norm(q); }
 function turn([x, y, z, w], m) { m[0] = 1 - 2 * (y * y + z * z); m[1] = 2 * (x * y - z * w); m[2] = 2 * (x * z + y * w); m[4] = 2 * (x * y + z * w); m[5] = 1 - 2 * (x * x + z * z); m[6] = 2 * (y * z - x * w); m[8] = 2 * (x * z - y * w); m[9] = 2 * (y * z + x * w); m[10] = 1 - 2 * (x * x + y * y); }
+for (const c of DROP) c.drop = true;

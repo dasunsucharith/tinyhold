@@ -16,7 +16,7 @@ export class Terrain {
     const n = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
     this.workers = Array.from({ length: n }, () => { const w = new Worker(new URL('../world/mesher.worker.js', import.meta.url), { type: 'module' }); w.busy = 0; w.onmessage = (e) => { w.busy--; this.inflight--; this.receive(e.data); }; return w; });
     const mk = (mat) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.frustumCulled = false; scene.add(m); return m; };
-    this.wall = mk(strataMaterial()); this.wall.receiveShadow = true; this.waterWall = mk(waterMaterial(true)); this.waterWall.renderOrder = 2;
+    this.wall = mk(strataMaterial()); this.wall.receiveShadow = true; this.waterWall = mk(waterMaterial(true)); this.waterWall.renderOrder = 2; this.waterWall.layers.set(1);
     this.quads = 0;
   }
   setWorld(w) { for (const c of this.active.values()) this.drop(c); this.active.clear(); this.world = w; this.cx = 1e9; }
@@ -71,7 +71,7 @@ export class Terrain {
     for (const k of KINDS) {
       const d = m[k]; if (!d.n) continue; const g = new THREE.BufferGeometry(); const ib = new THREE.InterleavedBuffer(d.pos, 4); g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('aNq', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('aData', new THREE.BufferAttribute(d.dat, 4)); g.setIndex(index); g.setDrawRange(0, Math.min(MAXQ, d.n / 4) * 6);
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(320, c.maxY * 8 + 64, 320), Math.hypot(400, c.maxY * 8 + 64));
-      const o = new THREE.Mesh(g, this.mats[k]); o.scale.setScalar(1 / 16); o.position.set(c.cx * CS - 4, -4, c.cz * CS - 4); o.updateMatrix(); o.matrixAutoUpdate = false; o.visible = c.shown;
+      const o = new THREE.Mesh(g, this.mats[k]); if (k === 'water') o.layers.set(1); o.scale.setScalar(1 / 16); o.position.set(c.cx * CS - 4, -4, c.cz * CS - 4); o.updateMatrix(); o.matrixAutoUpdate = false; o.visible = c.shown;
       if (k === 'solid') { o.castShadow = o.receiveShadow = true; o.customDepthMaterial = this.depth; } else if (k === 'leaf') { o.castShadow = o.receiveShadow = true; o.customDepthMaterial = this.leafDepth; } else if (k === 'deco') o.receiveShadow = true; else { o.receiveShadow = true; o.renderOrder = 1; }
       this.group.add(o); c.mesh[k] = o;
     }
