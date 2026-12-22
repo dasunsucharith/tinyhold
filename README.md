@@ -1,0 +1,19 @@
+# Tinyhold (working title)
+
+A living diorama made of tiny blocks. Six people stop beside a river in the Stone Age. Left alone, they build, learn, marry, argue with the weather and slowly turn a campfire into a city of the future.
+
+- **Play as the god**: shape the land, send gifts, change the seasons, unleash storms, or guide what the village works on.
+- **Walk among them**: a block-building survival view from above. Dig, build, craft, and give materials to the village.
+- **Just watch**: the camera follows the story by itself.
+
+Nine ages: Stone, Bronze, Classical, Medieval, Renaissance, Industrial, Electric, Present Day, Future. A full run takes roughly two hours at 1x speed.
+
+## Run it
+
+    npm install
+    npm run dev        # in a browser at http://localhost:5199
+    npm run desktop    # as a desktop app
+    npm run dist       # Windows installer and portable exe, in release/
+    npm run simcheck -- 100 7 brief   # fast-forward 100 minutes of seed 7 without graphics
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/SHIPPING.md](docs/SHIPPING.md).

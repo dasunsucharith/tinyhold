@@ -1,0 +1,61 @@
+// Renderer, sky, light, the wooden plinth, and the lens that makes it feel like a miniature.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { U, NOISE } from './materials.js';
+import { BASE } from './terrain.js';
+import { clamp, lerp, smooth } from '../core/noise.js';
+
+export const QUALITY = { low: { px: 1, shadow: 2048, aa: 0, maxR: 96, bloom: false, blur: 0.6, deco: 45 }, medium: { px: 1.25, shadow: 3072, aa: 4, maxR: 128, bloom: true, blur: 1, deco: 75 }, high: { px: 1.75, shadow: 4096, aa: 4, maxR: 168, bloom: true, blur: 1, deco: 110 } };
+const Lens = {
+  uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2() }, uBlur: { value: 1 }, uFlash: U.uFlash, uFade: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: /* glsl */`uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uBlur,uFlash,uFade; varying vec2 vUv;
+  void main(){ float d=abs(vUv.y-.47); float r=smoothstep(.17,.56,d)*uBlur*uRes.y*.0085; vec3 c=texture2D(tDiffuse,vUv).rgb; float w=1.;
+    if(r>.4){ for(int i=1;i<26;i++){ float f=float(i); float a=f*2.39996; float q=sqrt(f/25.)*r; vec3 s=texture2D(tDiffuse,vUv+vec2(cos(a),sin(a))*q/uRes).rgb; float k=1.+min(dot(s,vec3(.3)),3.)*.6; c+=s*k; w+=k; } } c/=w;
+    float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.02); vec2 v=vUv-.5; c*=1.-dot(v,v)*.52; c+=vec3(.75,.8,1.)*uFlash*.10; gl_FragColor=vec4(c*uFade,1.); }`,
+};
+const C = (h) => new THREE.Color(h), KEYS = [ // hour, sky top, horizon, sun colour, sun power, ambient colour, ambient power
+  [0, C(0x0a1230), C(0x24335f), C(0x8fb0ff), 0.85, C(0x5a78c0), 0.95], [4.8, C(0x17204a), C(0x5b5480), C(0x9fb4ff), 0.5, C(0x6a78b8), 0.9], [6.3, C(0x6f8fc4), C(0xffc79a), C(0xffb070), 1.9, C(0xc9b6d8), 1.15],
+  [8.5, C(0x8fc3e6), C(0xf2ecd9), C(0xffe7bf), 3.0, C(0xcfe2f2), 1.35], [12, C(0x86c5ea), C(0xe9f3ee), C(0xfff3dc), 3.4, C(0xd8e9f5), 1.45], [16, C(0x8fbfe0), C(0xfbe8c6), C(0xffe0ac), 3.1, C(0xdbe0ea), 1.35],
+  [18.4, C(0x7b7fc0), C(0xffa877), C(0xff9050), 2.1, C(0xd8a8b8), 1.1], [19.9, C(0x2a2f66), C(0x9a6a90), C(0xa0a0ff), 0.4, C(0x7f7fc0), 0.95], [21.5, C(0x0d1636), C(0x2b3a6b), C(0x8fb0ff), 0.85, C(0x5a78c0), 0.95], [24, C(0x0a1230), C(0x24335f), C(0x8fb0ff), 0.85, C(0x5a78c0), 0.95]];
+
+export class Stage {
+  constructor(canvas) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 0.92;
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(30, 1, 2, 1600);
+    this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06; this.scene.add(this.sun, this.sun.target);
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a5a, 1); this.scene.add(this.hemi);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: C(0) }, b: { value: C(0) }, uNight: U.uNight, uTime: U.uTime }, vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: NOISE + 'uniform vec3 a,b; uniform float uNight,uTime; varying vec3 p; void main(){ vec3 n=normalize(p); float t=smoothstep(-.9,.55,n.y); vec3 c=mix(b*.80,mix(b,a,smoothstep(.35,1.,t)),smoothstep(0.,.45,t)); vec3 g=floor(n*130.); float s=step(.9975,h31(g+50.)); c+=s*uNight*vec3(.8,.85,1.)*(.5+.5*sin(uTime*2.+h31(g)*30.)); gl_FragColor=vec4(c,1.); }' })); this.sky.renderOrder = -10; this.sky.frustumCulled = false; this.scene.add(this.sky);
+    // plinth
+    this.base = new THREE.Group(); const wood = new THREE.MeshLambertMaterial({ color: 0x5a3a26 }), dark = new THREE.MeshLambertMaterial({ color: 0x35221a }), brass = new THREE.MeshLambertMaterial({ color: 0xc89b4a, emissive: 0x2a1a05 });
+    const cyl = (r0, r1, h, y, m) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 128), m); q.position.y = y; q.receiveShadow = true; this.base.add(q); };
+    cyl(1.014, 1.02, 2.2, BASE - 1.1, wood); cyl(1.024, 1.024, 0.5, BASE - 0.2, brass); cyl(1.04, 1.06, 3.4, BASE - 3.9, dark); cyl(1.066, 1.066, 0.5, BASE - 5.8, brass);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(1.75, 96), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec2 u; void main(){ u=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; void main(){ float d=length(u); gl_FragColor=vec4(.05,.03,.06,.42*(1.-smoothstep(.98,1.7,d))); }' })); sh.rotation.x = -Math.PI / 2; sh.position.y = BASE - 6; this.base.add(sh); this.scene.add(this.base);
+    this.setQuality('high'); addEventListener('resize', () => this.resize());
+  }
+  setQuality(q) {
+    this.qname = q; this.q = QUALITY[q]; U.uDetail.value = 1; this.sun.shadow.mapSize.setScalar(this.q.shadow); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; this.composer?.dispose();
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.q.aa }); this.composer = new EffectComposer(this.renderer, rt); this.composer.addPass(new RenderPass(this.scene, this.camera));
+    if (this.q.bloom) this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.7, 1.05)); this.lens = new ShaderPass(Lens); this.lens.uniforms.uFlash = U.uFlash; this.composer.addPass(this.lens); this.composer.addPass(new OutputPass()); this.resize();
+  }
+  resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, this.q.px); this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(pr); this.composer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.lens.uniforms.uRes.value.set(w * pr, h * pr); }
+  // hour 0-24, w weather, focus centre, r radius
+  light(hour, w, x, y, z, r, flash) {
+    let i = 0; while (KEYS[i + 1][0] < hour) i++; const a = KEYS[i], b = KEYS[i + 1], t = smooth(0, 1, (hour - a[0]) / (b[0] - a[0])), m = (k) => a[k].clone().lerp(b[k], t), n = (k) => lerp(a[k], b[k], t);
+    const gloom = clamp((w.cloud - 0.3) / 0.7, 0, 1), grey = C(0x6d7a88).multiplyScalar(0.35 + 0.65 * (1 - U.uNight.value)), top = m(1).lerp(grey, gloom * 0.8), hor = m(2).lerp(grey.clone().multiplyScalar(1.25), gloom * 0.7); if (w.heat > 0.05) hor.lerp(C(0xffcf8a), w.heat * 0.4);
+    this.sky.material.uniforms.a.value.copy(top); this.sky.material.uniforms.b.value.copy(hor); U.uSky.value.copy(top).lerp(hor, 0.5); this.sky.position.copy(this.camera.position);
+    const night = hour < 5.6 || hour > 19.4, ang = night ? ((hour + 24 - 19.4) % 24) / 10.2 : (hour - 5.6) / 13.8, az = lerp(-1.25, 1.25, ang) + 0.6, alt = Math.sin(ang * Math.PI) * 0.72 + 0.34;
+    const d = new THREE.Vector3(-Math.sin(az) * Math.cos(alt), Math.sin(alt), Math.cos(az) * Math.cos(alt));
+    this.sun.color.copy(m(3)); this.sun.intensity = n(4) * (1 - gloom * 0.72) + flash * 4; this.hemi.color.copy(m(5)); this.hemi.groundColor.set(0x9a8560).multiplyScalar(0.75); this.hemi.intensity = 1.35 * n(6) * (1 - gloom * 0.18) + flash * 1.5;
+    const c = this.sun.shadow.camera, R = Math.max(40, r + 8), texel = 2 * R / this.q.shadow; if (c.right !== R) { c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 520; c.updateProjectionMatrix(); }
+    const sx = Math.round(x / texel) * texel, sz = Math.round(z / texel) * texel; this.sun.target.position.set(sx, y, sz); this.sun.position.set(sx + d.x * 260, y + d.y * 260, sz + d.z * 260);
+    this.base.position.set(x, 0, z); this.base.scale.set(r, 1, r); U.uNight.value = 1 - smooth(5.2, 7, hour) + smooth(18, 19.8, hour);
+  }
+  render() { this.f = (this.f || 0) + 1; if (this.f % 2 === 0 || this.f < 5) this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
+}

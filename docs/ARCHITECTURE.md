@@ -1,0 +1,22 @@
+# How it fits together
+
+| Part | Files | Job |
+| --- | --- | --- |
+| World | `src/world/` | Endless seeded terrain in 32x32 column chunks, 96 high. Only changed chunks are saved. |
+| Simulation | `src/sim/` | Time, weather, disasters, villages. Fixed 0.1 s steps. No graphics code, so it also runs in Node. |
+| Drawing | `src/render/` | Terrain streaming, shaders, lighting, lens, and every moving thing. |
+| Player | `src/player.js` | Walking mode: movement, digging, placing, crafting, giving. |
+| App | `src/main.js`, `src/ui/` | Modes, camera, input, interface. |
+| Desktop | `electron/` | Window and the encrypted OpenRouter key. |
+
+## Why it stays fast
+- **The visible circle.** Only chunks that touch the circle around the camera are generated, meshed and drawn. The cut edge is a thin wall of quads rebuilt when the circle moves.
+- **Background meshing.** Workers turn blocks into geometry. Faces with the same block and shading merge into larger rectangles; the shader still draws each tiny block.
+- **Seasons, snow and night are shader values**, so they cost no rebuilding.
+- **People, animals, cars, clouds and particles** are boxes in a few instanced batches.
+
+## Ideas worth keeping
+- A building is a list of blocks. Building, repairing and upgrading are the same task: place whatever differs from the plan.
+- The council always chooses from a list of valid options (`Village.options`). The built-in council and a language model use the same list, so a model can choose badly but cannot break the rules.
+- Disasters leave `scars`, which make related inventions cheaper. That is how a village learns.
+- Builders only pick sites that a road can reach, and abandon a site that nobody has worked on for four days. Without this a village could stall forever.
