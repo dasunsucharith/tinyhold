@@ -15,6 +15,7 @@ const HIM = 'Bram Oren Tavi Hugo Kiran Aldo Finn Joss Milo Nuwan Rafe Sten Theo 
 const KIN = 'Alder Brook Cobble Dell Ember Fenn Hollow Larch Marsh Oakes Pebble Quill Reed Stone Thorne Vale Wick Yarrow Barley Heath Moss Perch'.split(' ');
 export const JOBS = { build: 'Builder', wood: 'Woodcutter', stone: 'Quarry worker', food: 'Farmer', learn: 'Scholar', guard: 'Watch', child: 'Child' };
 import { TURF } from './lands.js';
+import { tick } from './embody.js';
 import { MOST, wanted, nextStudy, obey, share } from './command.js';
 import { planTown, built, span, wayAt, tileKey } from './streets.js';
 const ROADSET = new Set([...ROAD, ...LANES]);
@@ -359,7 +360,7 @@ export class Village {
   stepPerson(p, dt) {
     if (p.band) return;
     const G = this.game, hour = G.sunHour, W = this.w, air = G.weather;
-    if (p.cheer > 0) p.cheer -= dt;
+    if (p.cheer > 0) p.cheer -= dt; if (p.hand) return tick(this, p, dt);
     const danger = G.danger(this), feast = G.feast && !danger && this.food > this.pop * 2, night = feast ? false : hour > (p.task?.talk?.t0 && !p.path ? 21.6 : 20.6) || hour < 5.6 + (p.id % 5) * 0.18, soaked = air.rain > 0.42 && !feast && (this.isChild(p) || this.ageOf(p) > 60), seek = night || danger || (soaked && !!p.home);
     if (p.hidden) { if (!seek && !this.building(p.home)?.fire) { p.hidden = false; p.task = null; } else return; }
     p.moving = false; p.act = null; p.in = 0;
@@ -379,7 +380,7 @@ export class Village {
       if (Math.hypot(p.x - this.x, p.z - this.z) > 7 && !p.near) { p.near = this.go(p, this.x + (p.id % 5) - 2, this.z + 3, 2); } p.act = 'rest'; return;
     }
     p.homing = false; p.near = false;
-    if (p.wait > 0) { p.wait -= dt; p.act = p.task?.act ?? null; if (p.task?.in) { const b = this.building(p.task.in); if (b?.done && !b.fire) p.in = b.id; } if (p.task?.face) p.dir = Math.atan2(p.task.face[0] + 0.5 - p.x, p.task.face[1] + 0.5 - p.z); if (p.task?.k === 'build') this.doBuild(p, dt); else if (p.task?.talk) converse(this, p); if (p.wait <= 0) this.finish(p); return; }
+    if (p.wait > 0) return this.work(p, dt);
     if (p.task) { this.arriveAt(p); return; }
     if (!this.choose(p, hour)) { p.wait = 1 + this.rng.next() * 2; p.task = { k: 'idle' }; }
   }
@@ -392,12 +393,14 @@ export class Village {
     return false;
   }
   room() { return 260 + this.pop * 14 + this.count('store', true) * 500 + this.age * 260; }
+  // One tick of whatever is being done on the spot.
+  work(p, dt) { p.wait -= dt; p.act = p.task?.act ?? null; if (p.task?.in) { const b = this.building(p.task.in); if (b?.done && !b.fire) p.in = b.id; } if (p.task?.face) p.dir = Math.atan2(p.task.face[0] + 0.5 - p.x, p.task.face[1] + 0.5 - p.z); if (p.task?.k === 'build') this.doBuild(p, dt); else if (p.task?.talk) converse(this, p); if (p.wait <= 0) this.finish(p); }
   drop(p) { const c = p.carry; if (!c) return; this[c.k] = Math.max(this[c.k], Math.min(this[c.k] + c.n, this.room())); p.carry = null; }
   choose(p, hour) {
     const r = this.rng, W = this.w, set = (t, x, z, near) => { if (!this.go(p, x, z, near)) return false; p.task = t; return true; };
     if (p.carry) { const s = this.buildings.find((b) => b.role === 'store' && b.done); let x = this.x, z = this.z, n = 4; if (s) { const d = this.plansOf(s).door; x = s.x + d[0]; z = s.z + d[1]; n = 1; } p.thought = `Carrying ${p.carry.k} home`; if (set({ k: 'drop', t: 0.6 }, x, z, n)) return true; this.drop(p); }
     if (this.game.fires.length && !this.isChild(p)) { const f = this.game.fires.find((q) => q.v === this.id); if (f && set({ k: 'douse', t: 1.2, act: 'pour', fire: f, face: [f.x, f.z] }, f.x, f.z, f.b ? 6 : 3)) { p.thought = 'Water! Bring water!'; return true; } }
-    const G = this.game, air = G.weather, kid = this.isChild(p), duty = this.led && !kid && p.order && hour < 19.5; if (duty && obey(this, p, set)) return true;
+    const G = this.game, air = G.weather, kid = this.isChild(p), duty = this.led && !kid && p.order && (hour < 19.5 || p.order.k === 'follow'); if (duty && obey(this, p, set)) return true;
     if (!duty || !p.order) {
     if (G.feast && this.food > this.pop * 2 && p.id % 6) { // everyone gathers in a ring
       const n = p.id * 2.4, d = 4 + (p.id % 4) * 1.7, x = Math.round(this.x + Math.cos(n) * d), z = Math.round(this.z + Math.sin(n) * d); p.thought = r.pick([`Happy ${G.feast.name}!`, 'Dance with me', 'Eat, eat!', 'Sing it again']);
@@ -490,7 +493,7 @@ export class Village {
 
   // ---- saving
   save() {
-    const { game, fx, rng, deadEnds, noRoom, shore, paving, ...o } = this; const d = structuredClone({ ...o, mindBusy: false, people: this.people.map((p) => ({ ...p, path: null, task: null, wait: 0, homing: false })), buildings: this.buildings.map(({ ops, ...b }) => b) }); d.rs = rng.s; return d;
+    const { game, fx, rng, deadEnds, noRoom, shore, paving, ...o } = this; const d = structuredClone({ ...o, mindBusy: false, people: this.people.map((p) => ({ ...p, hand: null, path: null, task: null, wait: 0, homing: false })), buildings: this.buildings.map(({ ops, ...b }) => b) }); d.rs = rng.s; return d;
   }
   static load(game, d) { const v = new Village(game, d); const { rs, ...o } = d; Object.assign(v, o); if (d.arms === undefined) { v.arms = Math.max(0, v.age * 2); v.gov = RULES[v.age][0]; } v.rng.s = rs; v.effects(); for (const b of v.buildings) if (!b.done) v.plan(b); return v; }
 }

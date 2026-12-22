@@ -68,6 +68,11 @@ export function release(v, ids) { for (const p of v.people) if (ids.includes(p.i
 // One step of an order. False means: carry on with the ordinary work of the job.
 export function obey(v, p, set) {
   const o = p.order, W = v.w, r = v.rng, drop = (t) => { p.order = null; p.thought = t; return false; };
+  if (o.k === 'follow') { // stay close, and help with whatever is being done
+    const L = v.person(o.id), t = L?.task; if (!L?.hand) return drop('Back to work, then'); const as = t?.k === 'build' ? { k: 'site', b: t.b } : t?.k === 'chop' ? { k: 'wood', x: t.tree[0], z: t.tree[1] } : null; if (as) { p.order = as; const ok = obey(v, p, set); p.order = o; if (ok) return true; }
+    if (Math.hypot(L.x - p.x, L.z - p.z) > 4.5) { p.thought = 'Right behind you'; const a = L.dir + Math.PI + (o.i - 2.5) * 0.5; return set({ k: 'idle', t: 0.2 }, Math.floor(L.x + Math.sin(a) * 2.5), Math.floor(L.z + Math.cos(a) * 2.5), 1) || set({ k: 'idle', t: 0.4 }, Math.floor(L.x), Math.floor(L.z), 2); }
+    p.path = null; p.task = { k: 'idle', t: 0.5, face: [L.x, L.z] }; p.wait = 0.5; return true;
+  }
   if (o.k === 'go') { if (Math.hypot(p.x - o.x - 0.5, p.z - o.z - 0.5) > 2.2) { p.thought = 'On my way'; return set({ k: 'idle', t: 1 }, o.x, o.z, 0) || drop('I cannot get there'); } p.thought = 'Here, as you asked'; return set({ k: 'idle', t: 4 }, Math.floor(p.x), Math.floor(p.z), 0); }
   if (o.k === 'fish') { p.thought = 'Quiet, they are biting'; return set({ k: 'fish', t: 5, act: 'fish', face: o.w }, o.x, o.z, 0) || drop('I cannot get there'); }
   if (o.k === 'site') { const b = v.building(o.b); if (!b || b.done) return drop('That is finished. What next?'); if (b.fire) return false; for (let i = 0; i < 8; i++) { const s = r.int(0, 3), x = s === 0 ? b.x - 1 : s === 1 ? b.x + b.w : b.x + r.int(0, b.w - 1), z = s === 2 ? b.z - 1 : s === 3 ? b.z + b.d : b.z + r.int(0, b.d - 1); if (W.occAt(x, z) !== BLOCKED && set({ k: 'build', t: 7, act: 'hammer', b: b.id, face: [b.x + (b.w >> 1), b.z + (b.d >> 1)] }, x, z, 1)) { p.thought = 'As you say'; return true; } } return false; }
@@ -77,7 +82,7 @@ export function obey(v, p, set) {
 
 // ---- armies. A led army is a band like any other, but it stays where you put it.
 export const mine = (G) => G.realm.bands.filter((q) => q.led && !q.gone);
-export const able = (v) => v.people.filter((p) => !v.isChild(p) && !p.band && v.ageOf(p) < 58 && p.id !== v.lead && p.hp > 0.55);
+export const able = (v) => v.people.filter((p) => !v.isChild(p) && !p.band && !p.hand && v.ageOf(p) < 58 && p.id !== v.lead && p.hp > 0.55);
 export function raise(v, n, ids) {
   const G = v.game, L = G.realm; if (mine(G).length >= ARMIES) return 'Three armies are all you can lead at once'; const fit = able(v).filter((p) => !ids || ids.includes(p.id)).sort((p, q) => (q.job === 'guard') - (p.job === 'guard') || (p.id * 7) % 11 - (q.id * 7) % 11).slice(0, Math.min(22, n)); if (fit.length < 3) return 'At least three healthy grown-ups are needed';
   let at = null; for (let i = 0; i < 160 && !at; i++) { const a = v.rng.next() * 6.283, d = 24 + i * 0.35, x = Math.round(v.x + Math.cos(a) * d), z = Math.round(v.z + Math.sin(a) * d); if (v.siteOk(x - 5, z - 5, 11, 11, 4) !== null) at = [x, z]; } at ??= [v.x + 5, v.z + 6];

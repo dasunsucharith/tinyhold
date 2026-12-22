@@ -1,5 +1,12 @@
 # Where things stand
 
+## New in 0.15.0
+
+- **Top view** (T): look straight down on the village, in the strategy game and in the god game.
+- **Third person** (V): play as any one of your people. Walk and run, cut trees, dig, farm, fish, build, put out fires, study, talk, and go into buildings. Tab moves to the next person.
+- **Come with me** (F): up to six people nearby follow, and help with whatever you build or cut.
+- Soldiers cannot be played in third person yet; armies are still led from above.
+
 ## New in 0.14.0
 
 - **Lead your people**, a strategy game. You place every building, line up research, decide how many people do each kind of work, and can let the council help.
