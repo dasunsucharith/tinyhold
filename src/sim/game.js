@@ -8,12 +8,13 @@ export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 export const DISASTERS = {
   storm: { name: 'Thunderstorm', dur: 34 }, hurricane: { name: 'Hurricane', dur: 36 }, blizzard: { name: 'Blizzard', dur: 48 }, drought: { name: 'Drought', dur: 110 }, quake: { name: 'Earthquake', dur: 7 }, wildfire: { name: 'Wildfire', dur: 4 }, meteor: { name: 'Meteor', dur: 5 },
 };
+import { landOf } from './lands.js';
 const NAMES = ['Tinyhold', 'Mossford', 'Larkmere', 'Copperdell', 'Wrenfield', 'Alderwick', 'Pebblebrook'];
 
 export class Game {
-  constructor(seed, load) {
+  constructor(seed, load, home) {
     this.DAY = 60; this.SEASON_DAYS = 3;
-    this.world = load ? World.load(load.world) : new World(seed);
+    this.world = load ? World.load(load.world) : new World(seed, undefined, home);
     this.time = this.DAY * 0.3; this.season = 0; this.seasonT = 0; this.events = []; this.fires = []; this.disasters = []; this.chronicle = [];
     this.weather = { rain: 0, wind: 0.15, cloud: 0.15, cold: 0, heat: 0, quake: 0 }; this.rainFor = 0; this.nextRain = this.DAY * 1.2;
     this.trouble = 'calm'; this.seen = { a: {}, l: {} }; this.mindEvery = 45; this.askMind = null; this.villages = []; this.rng = new Rng((seed || 1) * 7 + 3); this.tick = 0; this.lockSeason = false;
@@ -26,12 +27,12 @@ export class Game {
   log(v, text, big) { const e = { id: (this.chronicle.at(-1)?.id ?? 0) + 1, v: v?.id ?? 0, year: v ? v.year() : '', text, big }; this.chronicle.push(e); if (this.chronicle.length > 160) this.chronicle.shift(); if (!v || v.id === 0) this.emit({ t: 'log', e }); }
 
   settle(seed) {
-    const home = new Village(this, { id: 0, name: NAMES[0], x: 0, z: 0, cap: 150, hue: 0, seed: seed * 13 + 1 }); this.villages.push(home); home.found(6);
+    const home = new Village(this, { id: 0, name: NAMES[0], x: 0, z: 0, cap: 150, hue: 0, land: this.world.home, seed: seed * 13 + 1 }); this.villages.push(home); home.found(6);
     // neighbours beyond the hills
     for (let i = 1, t = 0; i < 3 && t < 400; t++) {
       const a = hash2(t, 5, seed) * 6.283, d = 210 + hash2(t, 6, seed) * 90, x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d); if (this.villages.some((v) => Math.hypot(v.x - x, v.z - z) < 170)) continue;
       const W = this.world, g = W.height(x, z); if (g <= WL + 1 || g > 44) continue; let ok = 0; for (let k = 0; k < 24; k++) { const q = k / 24 * 6.283, r = 8 + (k % 3) * 9, h = W.height(Math.round(x + Math.cos(q) * r), Math.round(z + Math.sin(q) * r)); if (h > WL && Math.abs(h - g) < 6) ok++; } if (ok < 20) continue;
-      const v = new Village(this, { id: i, name: NAMES[1 + ((seed + i * 2) % 6)], x, z, cap: 46, hue: i, seed: seed * 17 + i }); this.villages.push(v); v.found(6); i++;
+      const v = new Village(this, { id: i, name: NAMES[1 + ((seed + i * 2) % 6)], x, z, cap: 46, hue: i, land: landOf(W.biome(x, z)), seed: seed * 17 + i }); this.villages.push(v); v.found(6); i++;
     }
     this.log(home, 'Six people stop walking. This place, they say. Here.', true);
   }

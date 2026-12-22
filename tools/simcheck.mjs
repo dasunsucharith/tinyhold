@@ -1,7 +1,7 @@
-// Fast-forwards the simulation without graphics, to check balance. Usage: npm run simcheck -- [minutes] [seed]
+// Fast-forwards the simulation without graphics, to check balance. Usage: npm run simcheck -- [minutes] [seed] [brief] [trouble] [home land]
 import { Game } from '../src/sim/game.js';
 const brief = process.argv[4] === 'brief', reached = [];
-const mins = +(process.argv[2] || 60), g = new Game(+(process.argv[3] || 7)); if (process.argv[5]) g.trouble = process.argv[5];
+const mins = +(process.argv[2] || 60), g = new Game(+(process.argv[3] || 7), null, process.argv[6]); if (process.argv[5]) g.trouble = process.argv[5];
 let last = 0, t0 = performance.now();
 const wall = performance.now();
 for (let i = 0; i < mins * 600; i++) {

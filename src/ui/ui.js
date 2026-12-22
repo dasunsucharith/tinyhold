@@ -5,6 +5,7 @@ import { BLOCKS, B } from '../world/blocks.js';
 import { RECIPES } from '../player.js';
 import { JOBS } from '../sim/village.js';
 import { mind } from '../mind.js';
+import { HOMES } from '../sim/lands.js';
 import { ANIMALS, LANDS } from '../render/animals.js';
 
 const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) if (k === 'on') for (const [n, f] of Object.entries(v)) e.addEventListener(n, f); else if (k === 'cls') e.className = v; else if (v !== undefined && v !== false) e.setAttribute(k, v === true ? '' : v); e.append(...kids.filter((k) => k != null)); return e; };
@@ -29,8 +30,8 @@ export class UI {
     q.journal = el('section', { id: 'journal', cls: 'card hud hidden' }); q.found = el('div', { id: 'found' }); q.toast = el('div', { id: 'toast' }, el('b'), el('span')); q.cap = el('div', { id: 'cap' }); q.menu = el('section', { id: 'menu', cls: 'card hidden' }); q.title = el('section', { id: 'title' }); R.append(q.plaque, q.time, q.log, q.dock, q.who, q.bag, q.craft, q.journal, q.found, q.toast, q.cap, q.title, q.menu); this.dock();
   }
   title(hasSave) {
-    const a = this.app, m = (t, s, f) => el('button', { type: 'button', on: { click: f } }, el('b', {}, t), s), seed = el('input', { type: 'text', placeholder: 'World seed (optional)', style: 'width:190px', maxlength: 12 }), go = (mode) => a.begin(mode, seed.value.trim());
-    this.$.title.replaceChildren(...[el('h1', {}, 'Tinyhold'), el('p', {}, 'Six people stop beside a river. Everything after that is up to them, and a little bit up to you.'), el('div', { cls: 'modes' }, ...[hasSave && m('Continue', 'Return to your village', () => a.resume()), m('Play as the god', 'Shape the land, send gifts, test them', () => go('god')), m('Walk among them', 'Mine, build and help in person', () => go('player')), m('Just watch', 'The camera tells the story by itself', () => go('watch'))].filter(Boolean)), el('div', { cls: 'foot' }, seed, btn('Settings', () => this.menu(true)))]); this.$.title.classList.remove('hidden'); document.body.classList.add('cinema');
+    const a = this.app, m = (t, s, f) => el('button', { type: 'button', on: { click: f } }, el('b', {}, t), s), seed = el('input', { type: 'text', placeholder: 'World seed (optional)', style: 'width:190px', maxlength: 12 }), land = el('select', { 'aria-label': 'Home landscape' }, ...Object.entries(HOMES).map(([k, h]) => el('option', { value: k }, h.name))), go = (mode) => a.begin(mode, seed.value.trim(), land.value);
+    this.$.title.replaceChildren(...[el('h1', {}, 'Tinyhold'), el('p', {}, 'Six people stop beside a river. Everything after that is up to them, and a little bit up to you.'), el('div', { cls: 'modes' }, ...[hasSave && m('Continue', 'Return to your village', () => a.resume()), m('Play as the god', 'Shape the land, send gifts, test them', () => go('god')), m('Walk among them', 'Mine, build and help in person', () => go('player')), m('Just watch', 'The camera tells the story by itself', () => go('watch'))].filter(Boolean)), el('div', { cls: 'foot' }, land, seed, btn('Settings', () => this.menu(true)))]); this.$.title.classList.remove('hidden'); document.body.classList.add('cinema');
   }
   start() { this.$.title.classList.add('hidden'); this.mode(); }
   mode() {

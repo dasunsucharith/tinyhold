@@ -11,11 +11,12 @@ const HER = 'Ada Mira Elin Suri Nala Tamsin Isla Wren Kavya Odile Runa Zara Fern
 const HIM = 'Bram Oren Tavi Hugo Kiran Aldo Finn Joss Milo Nuwan Rafe Sten Theo Ugo Viggo Amal Corin Dario Emre Idris Kasun Leif Otis Rowan'.split(' ');
 const KIN = 'Alder Brook Cobble Dell Ember Fenn Hollow Larch Marsh Oakes Pebble Quill Reed Stone Thorne Vale Wick Yarrow Barley Heath Moss Perch'.split(' ');
 export const JOBS = { build: 'Builder', wood: 'Woodcutter', stone: 'Quarry worker', food: 'Farmer', learn: 'Scholar', guard: 'Watch', child: 'Child' };
+import { TURF } from './lands.js';
 const ROADSET = new Set(ROAD);
 
 export class Village {
   constructor(game, o) {
-    this.game = game; this.id = o.id; this.name = o.name; this.x = o.x; this.z = o.z; this.cap = o.cap; this.hue = o.hue;
+    this.game = game; this.id = o.id; this.name = o.name; this.x = o.x; this.z = o.z; this.cap = o.cap; this.hue = o.hue; this.land = o.land ?? 'temperate';
     this.seed = o.seed; this.rng = new Rng(o.seed);
     this.food = 40; this.wood = 34; this.stone = 14; this.age = 0; this.techs = []; this.study = null; this.focus = 'balanced'; this.decree = null; this.whisper = '';
     this.people = []; this.buildings = []; this.roads = []; this.roadQ = []; this.lamps = []; this.nextId = 1; this.scars = {}; this.pit = null;
@@ -23,6 +24,8 @@ export class Village {
   }
   get w() { return this.game.world; }
   get pop() { return this.people.length; }
+  get turf() { return TURF[this.land] ?? B.GRASS; }
+  plansOf(b, was = b) { return blueprint(b.role, was.age, was.seed, b.rot, this.land); }
   log(text, big = false) { this.game.log(this, text, big); }
 
   // ---- founding
@@ -105,6 +108,11 @@ export class Village {
   }
 
   // ---- placing buildings
+  // When the woods thin out, whoever fells a tree plants two more.
+  replant(old) {
+    const W = this.w, r = this.rng; let n = 0; for (const t of W.treesNear(this.x, this.z, 70)) if (t.alive && ++n > 90) return;
+    for (let i = 0, put = 0; i < 14 && put < 2; i++) { const x = old.x + r.int(-9, 9), z = old.z + r.int(-9, 9), g = W.groundAt(x, z); if (Math.hypot(x - this.x, z - this.z) < 22 || g <= WL + 1 || W.occAt(x, z)) continue; let near = false; for (const t of W.treesNear(x, z, 3)) near = true; if (near) continue; W.plantTree(x, z, old.type, true, r.int(0, 9)); put++; }
+  }
   clearTrees(x, z, r) { for (const t of [...this.w.treesNear(x, z, r)]) if (t.alive) { this.w.fellTree(t); this.wood += 3; } }
   siteOk(x, z, w, d, max = 4) {
     let lo = 99, hi = 0; const W = this.w;
@@ -119,22 +127,22 @@ export class Village {
   findSite(role) {
     const R = ROLES[role], r = this.rng, top = []; let bs = 1e9;
     const reach = 13 + Math.sqrt(this.buildings.length + 1) * 9;
-    const big = role === 'wonder', tries = big ? 1500 : 420;
+    const big = role === 'wonder', k = Math.min(5, this.tight?.[role] ?? 0), tries = (big ? 1500 : 420) + k * 700; // every failed search makes the next one bolder
     for (let n = 0; n < tries; n++) {
-      const a = r.next() * 6.283, far = n > 900 ? 2.1 : n > 260 ? 1.5 : 1, dist = 9 + r.next() * reach * far, tx = Math.round(this.x + Math.cos(a) * dist), tz = Math.round(this.z + Math.sin(a) * dist);
+      const a = r.next() * 6.283, far = (n > 900 ? 2.1 : n > 260 ? 1.5 : 1) + (n > 400 ? k * 0.45 : 0), dist = 9 + r.next() * reach * far, tx = Math.round(this.x + Math.cos(a) * dist), tz = Math.round(this.z + Math.sin(a) * dist);
       const dx = this.x - tx, dz = this.z - tz, rot = Math.abs(dz) > Math.abs(dx) ? (dz > 0 ? 0 : 2) : (dx > 0 ? 1 : 3);
       const w = rot % 2 ? R.d : R.w, d = rot % 2 ? R.w : R.d, x = tx - (w >> 1), z = tz - (d >> 1);
       let s = role === 'farm' ? Math.abs(dist - 34) * 0.7 : role === 'power' ? Math.abs(dist - 48) : role === 'wonder' ? Math.abs(dist - 26) : role === 'home' ? dist : dist * 1.1;
-      if (s >= bs) continue; const range = this.siteOk(x, z, w, d, big ? 4 + Math.floor(n / 190) : n > 300 ? 6 : 4); if (range === null) continue;
+      if (s >= bs) continue; const range = this.siteOk(x, z, w, d, (big ? 4 + Math.floor(Math.min(n, 1500) / 190) : n > 300 ? 6 : 4) + (n > 400 ? k * 3 : 0)); if (range === null) continue;
       s += range * 4; if (s < bs) { top.push({ s, x, z, rot, w, d }); top.sort((p, q) => p.s - q.s); if (top.length > 7) { top.pop(); bs = top[6].s; } }
     }
     // only build where a road can go
-    for (const c of top) { const at = [[c.w >> 1, c.d], [c.w, c.d >> 1], [c.w >> 1, -1], [-1, c.d >> 1]][c.rot]; c.road = findPath(this.w, this.x, this.z, c.x + at[0], c.z + at[1], this.x, this.z, { road: true, near: 4, limit: 16000 }); if (c.road) return c; }
+    for (const c of top) { const at = [[c.w >> 1, c.d], [c.w, c.d >> 1], [c.w >> 1, -1], [-1, c.d >> 1]][c.rot]; c.road = findPath(this.w, this.x, this.z, c.x + at[0], c.z + at[1], this.x, this.z, { road: true, near: 4, limit: 16000 * (1 + k) }); if (c.road) return c; }
     return null;
   }
   costOf(role) { const R = ROLES[role], k = 1 + this.age * 0.55; return { wood: Math.round(R.wood * k), stone: Math.round(R.stone * k) }; }
   start(role) {
-    const s = this.findSite(role); if (!s) { (this.noRoom ??= {})[role] = this.game.time + 90; return null; }
+    const s = this.findSite(role); if (!s) { (this.noRoom ??= {})[role] = this.game.time + 90; (this.tight ??= {})[role] = (this.tight?.[role] ?? 0) + 1; return null; } if (this.tight) this.tight[role] = 0;
     const c = this.costOf(role); this.wood -= c.wood; this.stone -= c.stone;
     const W = this.w, hs = []; for (let j = 0; j < s.d; j++) for (let i = 0; i < s.w; i++) hs.push(W.groundAt(s.x + i, s.z + j)); hs.sort((a, b) => a - b);
     const y = Math.max(WL + 1, hs[hs.length >> 1]);
@@ -147,26 +155,26 @@ export class Village {
   }
   // Give up on a site nobody has managed to work on for days.
   abandon(b) {
-    const W = this.w; for (const [x, y, z] of blueprint(b.role, b.age, b.seed, b.rot).blocks) W.set(b.x + x, b.y + 1 + y, b.z + z, y < 0 ? B.GRASS : 0);
+    const W = this.w; for (const [x, y, z] of this.plansOf(b).blocks) W.set(b.x + x, b.y + 1 + y, b.z + z, y < 0 ? this.turf : 0);
     for (let j = 0; j < b.d; j++) for (let i = 0; i < b.w; i++) W.setOcc(b.x + i, b.z + j, FREE); const c = this.costOf(b.role); this.wood += c.wood; this.stone += c.stone; this.buildings = this.buildings.filter((o) => o !== b);
   }
   reserve(b) {
-    const bp = blueprint(b.role, b.age, b.seed, b.rot), W = this.w;
+    const bp = this.plansOf(b), W = this.w;
     for (let j = 0; j < b.d; j++) for (let i = 0; i < b.w; i++) W.setOcc(b.x + i, b.z + j, RESERVED);
     for (const [x, y, z, id] of bp.blocks) if (y >= 0 && y < 3 && SOLID[id] && W.occAt(b.x + x, b.z + z) !== BLOCKED) W.setOcc(b.x + x, b.z + z, BLOCKED);
     if (!bp.open && b.role !== 'wonder') for (let j = 1; j < b.d - 1; j++) for (let i = 1; i < b.w - 1; i++) W.setOcc(b.x + i, b.z + j, BLOCKED);
   }
   // Work left = every block that differs from the plan. Used for new builds, repairs and upgrades alike.
   plan(b) {
-    const W = this.w, bp = blueprint(b.role, b.age, b.seed, b.rot), ops = [], want = new Set();
+    const W = this.w, bp = this.plansOf(b), ops = [], want = new Set();
     for (const [x, y, z, id] of bp.blocks) { want.add(x + 64 + (z + 64) * 256 + (y + 8) * 65536); if (W.get(b.x + x, b.y + 1 + y, b.z + z) !== id) ops.push([b.x + x, b.y + 1 + y, b.z + z, id]); }
-    if (b.prev) for (const [x, y, z] of blueprint(b.role, b.prev.age, b.prev.seed, b.rot).blocks) if (!want.has(x + 64 + (z + 64) * 256 + (y + 8) * 65536)) { const t = y < 0 ? B.GRASS : 0; if (W.get(b.x + x, b.y + 1 + y, b.z + z) !== t) ops.push([b.x + x, b.y + 1 + y, b.z + z, t]); }
+    if (b.prev) for (const [x, y, z] of this.plansOf(b, b.prev).blocks) if (!want.has(x + 64 + (z + 64) * 256 + (y + 8) * 65536)) { const t = y < 0 ? this.turf : 0; if (W.get(b.x + x, b.y + 1 + y, b.z + z) !== t) ops.push([b.x + x, b.y + 1 + y, b.z + z, t]); }
     ops.sort((p, q) => p[1] - q[1]); b.ops = ops; b.oi = 0; return ops.length;
   }
   renew(b) { const c = this.costOf(b.role); this.wood -= c.wood * 0.5; this.stone -= c.stone * 0.5; this.setStage(b, 0); b.prev = { age: b.age, seed: b.seed }; b.age = this.age; b.done = false; this.plan(b); this.reserve(b); }
   damage(b, n, how = 'break') {
     // knock n random blocks out of a building, highest first
-    const W = this.w, bp = blueprint(b.role, b.age, b.seed, b.rot), r = this.rng; let k = 0;
+    const W = this.w, bp = this.plansOf(b), r = this.rng; let k = 0;
     for (let t = 0; t < n * 4 && k < n; t++) {
       const [x, y, z] = bp.blocks[Math.min(bp.blocks.length - 1, Math.floor((1 - r.next() * r.next()) * bp.blocks.length))]; if (y < 0) continue;
       const X = b.x + x, Y = b.y + 1 + y, Z = b.z + z, id = W.get(X, Y, Z); if (!id) continue;
@@ -176,7 +184,7 @@ export class Village {
   }
   setStage(b, s) {
     if (b.role !== 'farm' || b.stage === s) return; b.stage = s;
-    const id = [0, B.CROP1, B.CROP2, B.CROP3][s]; for (const [x, y, z] of blueprint('farm', b.age, b.seed, b.rot).crops) this.w.set(b.x + x, b.y + 1 + y, b.z + z, id);
+    const id = [0, B.CROP1, B.CROP2, B.CROP3][s]; for (const [x, y, z] of this.plansOf(b).crops) this.w.set(b.x + x, b.y + 1 + y, b.z + z, id);
   }
   layRoad(dt) {
     this.rq = (this.rq || 0) + dt * (6 + this.pop * 0.25);
@@ -296,7 +304,7 @@ export class Village {
     p.y = W.groundAt(Math.floor(p.x), Math.floor(p.z)) + 1;
     if (seek) {
       const b = this.building(p.home); p.thought = danger ? 'Get inside!' : 'Heading home';
-      if (b && b.done && !b.fire) { if (p.homing) { p.homing = false; p.hidden = true; return; } const bp = blueprint(b.role, b.age, b.seed, b.rot); p.task = null; if (this.go(p, b.x + bp.door[0], b.z + bp.door[1], 1)) { p.homing = true; return; } p.hidden = true; return; }
+      if (b && b.done && !b.fire) { if (p.homing) { p.homing = false; p.hidden = true; return; } const bp = this.plansOf(b); p.task = null; if (this.go(p, b.x + bp.door[0], b.z + bp.door[1], 1)) { p.homing = true; return; } p.hidden = true; return; }
       if (Math.hypot(p.x - this.x, p.z - this.z) > 7 && !p.near) { p.near = this.go(p, this.x + (p.id % 5) - 2, this.z + 3, 2); } p.act = 'rest'; return;
     }
     p.homing = false; p.near = false;
@@ -308,7 +316,7 @@ export class Village {
   drop(p) { const c = p.carry; if (!c) return; this[c.k] = Math.max(this[c.k], Math.min(this[c.k] + c.n, this.room())); p.carry = null; }
   choose(p, hour) {
     const r = this.rng, W = this.w, set = (t, x, z, near) => { if (!this.go(p, x, z, near)) return false; p.task = t; return true; };
-    if (p.carry) { const s = this.buildings.find((b) => b.role === 'store' && b.done); let x = this.x, z = this.z, n = 4; if (s) { const d = blueprint(s.role, s.age, s.seed, s.rot).door; x = s.x + d[0]; z = s.z + d[1]; n = 1; } p.thought = `Carrying ${p.carry.k} home`; if (set({ k: 'drop', t: 0.6 }, x, z, n)) return true; this.drop(p); }
+    if (p.carry) { const s = this.buildings.find((b) => b.role === 'store' && b.done); let x = this.x, z = this.z, n = 4; if (s) { const d = this.plansOf(s).door; x = s.x + d[0]; z = s.z + d[1]; n = 1; } p.thought = `Carrying ${p.carry.k} home`; if (set({ k: 'drop', t: 0.6 }, x, z, n)) return true; this.drop(p); }
     if (this.game.fires.length && !this.isChild(p)) { const f = this.game.fires.find((q) => q.v === this.id); if (f && set({ k: 'douse', t: 1.2, act: 'pour', fire: f, face: [f.x, f.z] }, f.x, f.z, f.b ? 6 : 3)) { p.thought = 'Water! Bring water!'; return true; } }
     if (hour > 18.4 || (this.isChild(p) && r.chance(0.7)) || r.chance(0.04)) {
       const a = r.next() * 6.283, d = 2.5 + r.next() * (this.isChild(p) ? 9 : 3), x = Math.round(this.x + Math.cos(a) * d), z = Math.round(this.z + Math.sin(a) * d); p.thought = this.isChild(p) ? r.pick(['Catch me!', 'I found a beetle', 'When I grow up...']) : r.pick(['Good evening', 'Did you hear the news?', 'A fine day for it', 'My feet hurt']);
@@ -326,14 +334,14 @@ export class Village {
       }
       case 'stone': { const c = this.pitCell(); if (c && set({ k: 'dig', t: 5 / Math.sqrt(this.fx.stone), act: 'dig', cell: c, face: c }, c[0], c[1], 1)) { p.thought = 'Solid stone down here'; return true; } break; }
       case 'learn': {
-        const b = this.buildings.filter((q) => q.role === 'learn' && q.done); let x = this.x + r.int(-4, 4), z = this.z + r.int(-4, 4), n = 0; if (b.length) { const q = r.pick(b), d = blueprint(q.role, q.age, q.seed, q.rot).door; x = q.x + d[0] + r.int(-2, 2); z = q.z + d[1]; n = 1; }
+        const b = this.buildings.filter((q) => q.role === 'learn' && q.done); let x = this.x + r.int(-4, 4), z = this.z + r.int(-4, 4), n = 0; if (b.length) { const q = r.pick(b), d = this.plansOf(q).door; x = q.x + d[0] + r.int(-2, 2); z = q.z + d[1]; n = 1; }
         if (W.occAt(x, z) === BLOCKED) return false; p.thought = this.study ? `What if... ${TECH[this.study.key]?.name.toLowerCase() ?? 'the stars'}?` : 'Watching the stars'; return set({ k: 'learn', t: 5, act: 'think' }, x, z, n);
       }
       case 'guard': { const a = r.next() * 6.283, d = 12 + r.next() * 20; p.thought = 'All quiet'; return set({ k: 'idle', t: 2 }, Math.round(this.x + Math.cos(a) * d), Math.round(this.z + Math.sin(a) * d), 2); }
     }
     // food is everyone's fallback
     const farms = this.buildings.filter((b) => b.role === 'farm' && b.done && !b.fire && (this.game.season !== 3 || b.age >= 7 || b.grow >= 1));
-    if (farms.length && r.chance(0.9)) { const b = farms[(p.id + r.int(0, 1)) % farms.length], cs = blueprint('farm', b.age, b.seed, b.rot).crops, c = r.pick(cs); p.thought = b.grow > 0.8 ? 'Harvest time' : 'Tending the rows'; if (set({ k: 'tend', t: 3, act: 'dig', b: b.id }, b.x + c[0], b.z + c[2], 1)) return true; }
+    if (farms.length && r.chance(0.9)) { const b = farms[(p.id + r.int(0, 1)) % farms.length], cs = this.plansOf(b).crops, c = r.pick(cs); p.thought = b.grow > 0.8 ? 'Harvest time' : 'Tending the rows'; if (set({ k: 'tend', t: 3, act: 'dig', b: b.id }, b.x + c[0], b.z + c[2], 1)) return true; }
     for (let i = 0; i < 5; i++) { const a = r.next() * 6.283, d = 14 + r.next() * 26, x = Math.round(this.x + Math.cos(a) * d), z = Math.round(this.z + Math.sin(a) * d); if (W.occAt(x, z) || W.isWater(x, z)) continue; p.thought = 'Berries, mushrooms, anything'; if (set({ k: 'forage', t: 3.5, act: 'dig' }, x, z, 1)) return true; }
     return false;
   }
@@ -358,7 +366,7 @@ export class Village {
     const t = p.task, r = this.rng, G = this.game, W = this.w; p.task = null; if (!t) return;
     switch (t.k) {
       case 'drop': this.drop(p); break;
-      case 'chop': { let tr = null; for (const q of W.treesNear(t.tree[0], t.tree[1], 0)) tr = q; if (tr?.alive) { G.emit({ t: 'fell', x: tr.x, y: tr.y, z: tr.z, type: tr.type }); W.fellTree(tr); p.carry = { k: 'wood', n: 7 * this.fx.wood }; } break; }
+      case 'chop': { let tr = null; for (const q of W.treesNear(t.tree[0], t.tree[1], 0)) tr = q; if (tr?.alive) { G.emit({ t: 'fell', x: tr.x, y: tr.y, z: tr.z, type: tr.type }); W.fellTree(tr); p.carry = { k: 'wood', n: 7 * this.fx.wood }; this.replant(tr); } break; }
       case 'dig': { const [x, z, l] = t.cell; if (l < 0) { G.emit({ t: 'dust', x, y: W.groundAt(x, z) + 1, z }); p.carry = { k: 'stone', n: 5 * this.fx.stone }; break; } const y = (this.pit?.y ?? W.groundAt(x, z)) - l - 1; if (this.pit && W.groundAt(x, z) > y) W.setColumn(x, z, y, l < 1 ? B.DIRT : (x * 3 + z * 5) % 7 === 0 ? B.GRAVEL : B.STONE, true); G.emit({ t: 'dust', x, y: y + 1, z }); p.carry = { k: 'stone', n: 5 * this.fx.stone }; break; }
       case 'tend': { const b = this.building(t.b); if (!b) break; if (b.grow >= 1) { b.grow = 0; p.carry = { k: 'food', n: 40 * this.fx.food }; } else b.grow += 0.05 * G.growth(this, b); break; }
       case 'forage': p.carry = { k: 'food', n: G.season === 3 ? 2.6 : 5 }; break;

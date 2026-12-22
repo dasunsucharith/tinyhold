@@ -8,12 +8,13 @@ export const CS = 32, H = 96, WL = 24;
 const TREE_CELL = 5;
 export const FREE = 0, BLOCKED = 1, RESERVED = 2;
 const FC = 160; // one possible waterfall per cell of this size
+import { HOMES } from '../sim/lands.js';
 export const GEN = 2; // land recipe; saves remember theirs so their untouched land never changes shape
 const key = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
 
 export class World {
-  constructor(seed, gen = GEN) {
-    this.seed = seed | 0; this.gen = gen; this.falls = new Map();
+  constructor(seed, gen = GEN, home = 'temperate') {
+    this.seed = seed | 0; this.gen = gen; this.home = HOMES[home] ? home : 'temperate'; this.hc = HOMES[this.home].c; this.falls = new Map();
     this.chunks = new Map();
     this.last = null;
     this.onDirty = null; // called with a chunk whose blocks changed
@@ -68,7 +69,7 @@ export class World {
     if (m > 0) { const r = 1 - Math.abs(2 * fbm(x / 62, z / 62, s + 91, 4) - 1); h += m * r * r * 52; }
     h = lerp(28 + (noise2(x / 18, z / 18, s + 5) - 0.5) * 1.6, h, smooth(26, 85, home));
     if (this.gen > 1 && home > 62) { // painted canyons: stepped mesas with flat tops
-      const { t, m: wet } = this.climate(x, z); if (t > 0.68 && wet < 0.4) { const k = clamp(Math.min((t - 0.68) / 0.05, (0.4 - wet) / 0.05, (noise2(x / 90, z / 90, s + 312) - 0.5) / 0.05), 0, 1), n = noise2(x / 27, z / 27, s + 316) * 0.75 + noise2(x / 9, z / 9, s + 317) * 0.25; if (k > 0) h += k * (smooth(0.49, 0.52, n) * 8 + smooth(0.59, 0.62, n) * 8 + smooth(0.7, 0.73, n) * 7); }
+      const { t, m: wet } = this.climate(x, z); if (t > 0.68 && wet < 0.4) { const k = clamp(Math.min((t - 0.68) / 0.05, (0.4 - wet) / 0.05, (noise2(x / 90, z / 90, s + 312) - 0.5) / 0.05), 0, 1), soft = this.home === 'temperate' ? 1 : smooth(62, 120, home), n = noise2(x / 27, z / 27, s + 316) * 0.75 + noise2(x / 9, z / 9, s + 317) * 0.25; if (k > 0) h += k * soft * (smooth(0.49, 0.52, n) * 8 + smooth(0.59, 0.62, n) * 8 + smooth(0.7, 0.73, n) * 7); }
     }
     // the great river that every settlement remembers, plus wandering side rivers
     const dr = Math.abs(z - (47 + 13 * Math.sin(x / 37 + s % 7) + 6 * Math.sin(x / 17)));
@@ -78,7 +79,7 @@ export class World {
     return clamp(Math.round(h), 9, 82);
   }
   climate(x, z) {
-    if (this.gen > 1) { const s = this.seed, f = smooth(62, 150, Math.hypot(x, z)), n = (k) => clamp((noise2(x / 165, z / 165, s + k) - 0.5) * 1.55 + 0.5, 0, 1); return { t: lerp(0.5, n(300), f), m: lerp(0.52, n(301), f) }; }
+    if (this.gen > 1) { const s = this.seed, f = smooth(62, 150, Math.hypot(x, z)), n = (k) => clamp((noise2(x / 165, z / 165, s + k) - 0.5) * 1.55 + 0.5, 0, 1); return { t: lerp(this.hc[0], n(300), f), m: lerp(this.hc[1], n(301), f) }; }
     const s = this.seed, f = smooth(90, 230, Math.hypot(x, z));
     return { t: lerp(0.5, noise2(x / 300, z / 300, s + 300), f), m: lerp(0.52, noise2(x / 260, z / 260, s + 301), f) };
   }
@@ -87,7 +88,8 @@ export class World {
     if (this.gen > 1) {
       if (t < 0.22) return 'snow';
       if (t > 0.68) return m < 0.4 ? (noise2(x / 90, z / 90, s + 312) > 0.5 ? 'badlands' : 'desert') : m < 0.6 ? 'savanna' : 'jungle';
-      const p = noise2(x / 58, z / 58, s + 310); if (p > 0.76) return 'cherry';
+      const p = noise2(x / 58, z / 58, s + 310); if (this.home === 'east' && Math.hypot(x, z) < 90) return p > 0.62 ? 'cherry' : 'bamboo';
+      if (p > 0.76) return 'cherry';
       if (t < 0.4 && m > 0.36) return 'maple';
       if (p < 0.2) return 'lavender';
       if (m > 0.68 && t > 0.5) return noise2(x / 50, z / 50, s + 313) > 0.45 ? 'bamboo' : 'forest';
@@ -105,6 +107,7 @@ export class World {
     if (home < 17) return null;
     const b = this.biome(x, z);
     let p = { snow: 0.34, desert: 0.05, cherry: 0.4, forest: 0.66, plains: 0.075, jungle: noise2(x / 26, z / 26, s + 314) > 0.5 ? 0.34 : 0.04, bamboo: noise2(x / 22, z / 22, s + 314) > 0.4 ? 0.85 : 0.1, savanna: 0.055, maple: 0.55, meadow: 0.03, lavender: 0.035, badlands: 0.025 }[b];
+    if (this.home !== 'temperate' && home < 150 && p < 0.14 && b !== 'jungle' && b !== 'bamboo') p = b === 'badlands' ? 0.1 : 0.16; // a green belt around dry homes
     if (home < 45) p *= 0.45; if (this.gen > 1 && b === 'snow') p = noise2(x / 34, z / 34, s + 315) > 0.52 ? 0.36 : 0.04;
     if (r > p) return null;
     let h = this.baseHeight(x, z); const f = this.gen > 1 && this.fallAt(x, z);
@@ -117,8 +120,8 @@ export class World {
     else if (b === 'bamboo') type = q < 0.93 ? 'bamboo' : 'cherry';
     else if (b === 'savanna') type = q < 0.86 ? 'acacia' : 'baobab';
     else if (b === 'maple') type = q < 0.74 ? 'maple' : q < 0.9 ? 'birch' : 'pine';
-    else if (b === 'badlands') type = 'cactus';
-    else if (b === 'desert') type = h < WL + 5 ? 'palm' : 'cactus';
+    else if (b === 'badlands') type = this.home === 'dry' && home < 150 && q < 0.8 ? 'palm' : 'cactus';
+    else if (b === 'desert') type = h < WL + 5 || (this.home === 'dry' && home < 150 && q < 0.8) ? 'palm' : 'cactus';
     else if (b === 'cherry') type = q < 0.8 ? 'cherry' : 'birch';
     else if (b === 'forest') type = q < 0.42 ? 'oak' : q < 0.66 ? 'birch' : q < 0.88 ? 'pine' : 'great';
     else type = q < 0.6 ? 'oak' : q < 0.85 ? 'birch' : 'cherry';
@@ -214,8 +217,8 @@ export class World {
     c.vox[i] = id; c.edited = true;
     if (id && y > c.maxY) c.maxY = y;
     this.mark(c.cx, c.cz);
-    if (lx === 0) this.mark(c.cx - 1, c.cz); if (lx === 31) this.mark(c.cx + 1, c.cz);
-    if (lz === 0) this.mark(c.cx, c.cz - 1); if (lz === 31) this.mark(c.cx, c.cz + 1);
+    if (lx < 2) this.mark(c.cx - 1, c.cz); if (lx > 29) this.mark(c.cx + 1, c.cz);
+    if (lz < 2) this.mark(c.cx, c.cz - 1); if (lz > 29) this.mark(c.cx, c.cz + 1);
   }
   isWater(x, z) { const g = this.groundAt(x, z); return g < WL && this.get(x, WL, z) === B.WATER; }
   // Recompute a column's walkable top after free-form edits.
@@ -285,10 +288,10 @@ export class World {
       for (let i = 1; i <= c.vox.length; i++) { if (i < c.vox.length && c.vox[i] === c.vox[i - 1] && run < 65535) run++; else { rle.push(c.vox[i - 1], run); run = 1; } }
       out.push({ cx: c.cx, cz: c.cz, maxY: c.maxY, vox: new Uint16Array(rle), ground: c.ground.slice(), occ: c.occ.slice(), trees: c.trees.map((t) => ({ ...t })) });
     }
-    return { seed: this.seed, gen: this.gen, chunks: out };
+    return { seed: this.seed, gen: this.gen, home: this.home, chunks: out };
   }
   static load(d) {
-    const w = new World(d.seed, d.gen ?? 1);
+    const w = new World(d.seed, d.gen ?? 1, d.home);
     for (const s of d.chunks) {
       const vox = new Uint8Array(CS * CS * H); let p = 0;
       for (let i = 0; i < s.vox.length; i += 2) { vox.fill(s.vox[i], p, p + s.vox[i + 1]); p += s.vox[i + 1]; }

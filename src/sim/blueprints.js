@@ -3,6 +3,7 @@
 import { Rng } from '../core/noise.js';
 import { B } from '../world/blocks.js';
 import { STYLE, ROLES } from './ages.js';
+import { styleOf, landHome } from './lands.js';
 
 class Plan {
   constructor(w, d) { this.w = w; this.d = d; this.m = new Map(); this.smoke = []; this.crops = []; this.spin = null; this.glow = null; this.open = false; }
@@ -45,6 +46,10 @@ function body(p, S, r, x0, z0, x1, z1, floors, o = {}) {
   if (shape === 'gable') p.gable(x0, z0, x1, z1, top, roof, wall, o.alongX ?? r.chance(0.5));
   else if (shape === 'hip') p.hip(x0, z0, x1, z1, top, roof);
   else if (shape === 'low') { p.box(x0 - 1, top, z0 - 1, x1 + 1, top, z1 + 1, roof); p.box(x0 + 1, top + 1, z0 + 1, x1 - 1, top + 1, z1 - 1, roof); if (x1 - x0 > 5) p.box(x0 + 3, top + 2, z0 + 3, x1 - 3, top + 2, z1 - 3, roof); }
+  else if (shape === 'tiers') { // sweeping eaves, then a smaller roof riding above them
+    const s = Math.min(x1 - x0, z1 - z0); p.box(x0 - 1, top, z0 - 1, x1 + 1, top, z1 + 1, roof); p.box(x0, top + 1, z0, x1, top + 1, z1, roof); if (s < 5) p.hip(x0 + 2, z0 + 2, x1 - 2, z1 - 2, top + 2, roof); else { for (let y = 2; y < 4; y++) p.ring(x0 + 2, top + y, z0 + 2, x1 - 2, z1 - 2, y === 2 ? wall : S.trim); p.hip(x0 + 2, z0 + 2, x1 - 2, z1 - 2, top + 4, roof); }
+  }
+  else if (shape === 'dome') { p.box(x0, top, z0, x1, top, z1, roof); p.ring(x0, top + 1, z0, x1, z1, wall); if (r.chance(0.55)) p.dome(mx, top + 1, mz, Math.min(x1 - x0, z1 - z0) / 2 - 0.9, r.pick([B.ROOFBLUE, B.COPPER, B.TERRA])); else { p.box(x0 + 1, top + 1, z0 + 1, x0 + 2, top + 3, z0 + 2, wall); p.set(x1 - 1, top + 1, z1 - 1, B.BUSH); } }
   else if (shape === 'parapet') { p.box(x0, top, z0, x1, top, z1, roof); p.ring(x0, top + 1, z0, x1, z1, wall); for (let x = x0 + 1; x < x1; x += 2) p.set(x, top - 1, z1 + 1, S.trim); }
   else {
     p.box(x0, top, z0, x1, top, z1, roof); p.ring(x0, top + 1, z0, x1, z1, S.trim);
@@ -60,7 +65,8 @@ function garden(p, r, w, d, S, age) {
   for (let x = 0; x < w; x++) for (const z of [0, d - 1]) if (!p.get(x, 0, z) && Math.abs(x - (w >> 1)) > 1) { if (r.chance(0.35)) p.set(x, 0, z, r.pick([B.FLOWERR, B.FLOWERY, B.FLOWERW, B.FLOWERB, B.BUSH])); }
 }
 
-const homes = (p, a, S, r) => {
+const homes = (p, a, S, r, land) => {
+  if (land !== 'temperate' && landHome(p, a, S, r, land)) return;
   if (a === 0) { // round hide hut
     p.disc(4, -1, 4, 3.4, B.PATH);
     for (let y = 0; y < 6; y++) p.disc(4, y, 4, 3.6 - y * 0.62, r.chance(0.3) ? B.HIDED : B.HIDE, true);
@@ -69,9 +75,9 @@ const homes = (p, a, S, r) => {
   }
   let floors = S.floors[0]; if (a >= 3) floors = Math.max(1, floors + r.int(-1, a >= 6 ? 2 : 0));
   const inset = a === 8 ? 0 : 0, h = body(p, S, r, 1 + inset, 1, 7 - inset, 7, floors);
-  if (a === 2) { for (const x of [1, 3, 5, 7]) p.box(x, 0, 8, x, S.fh - 1, 8, B.MARBLE); p.box(0, S.fh, 8, 8, S.fh, 8, h.roof); }
-  if (a === 3) { for (const z of [1, 7]) for (let x = 1; x <= 7; x += 3) p.box(x, S.fh, z, x, h.top - 1, z, B.TIMBER); }
-  if (a >= 3 && a <= 5) chimney(p, 6, 2, h.top + (a === 5 ? 5 : 4), a === 5 ? B.BRICKD : B.COBBLE);
+  if (a === 2 && land === 'temperate') { for (const x of [1, 3, 5, 7]) p.box(x, 0, 8, x, S.fh - 1, 8, B.MARBLE); p.box(0, S.fh, 8, 8, S.fh, 8, h.roof); }
+  if (a === 3 && (land === 'temperate' || land === 'east')) { for (const z of [1, 7]) for (let x = 1; x <= 7; x += 3) p.box(x, S.fh, z, x, h.top - 1, z, B.TIMBER); }
+  if (a >= 3 && a <= 5 && (land === 'temperate' || land === 'cold')) chimney(p, 6, 2, h.top + (a === 5 ? 5 : 4), a === 5 ? B.BRICKD : B.COBBLE);
   if (a === 6 && floors > 2) for (let f = 1; f < floors; f++) { p.box(3, f * 4, 8, 5, f * 4, 8, B.CONCRETE); p.set(3, f * 4 + 1, 8, B.POST); }
   if (a === 8) for (let f = 2; f < floors; f += 2) { p.box(0, f * 4, 2, 0, f * 4, 6, B.WHITE); p.box(0, f * 4 + 1, 2, 0, f * 4 + 1, 6, B.LEAF2); p.box(8, f * 4 + 2, 2, 8, f * 4 + 2, 6, B.WHITE); p.box(8, f * 4 + 3, 2, 8, f * 4 + 3, 6, B.LEAF); }
   if (a >= 3 && a <= 6) p.set(h.door + 1, 2, 8, B.LAMP);
@@ -159,11 +165,11 @@ const wonders = [
 
 const cache = new Map();
 // → { w, d, blocks: [x, y, z, id][], door, smoke, crops, spin, glow, open } already turned to face `rot` (0 +z, 1 +x, 2 -z, 3 -x)
-export function blueprint(role, age, seed, rot) {
-  const k = `${role}|${age}|${seed}|${rot}`; if (cache.has(k)) return cache.get(k);
-  const R = ROLES[role], p = new Plan(R.w, R.d), r = new Rng(seed * 977 + age * 31 + role.length), S = STYLE[age];
-  if (role === 'home') homes(p, age, S, r); else if (role === 'wonder') wonders[age](p, r); else works[role](p, age, S, r);
-  if (role === 'home' || role === 'learn' || role === 'store') garden(p, r, R.w, R.d, S, age);
+export function blueprint(role, age, seed, rot, land = 'temperate') {
+  const k = `${role}|${age}|${seed}|${rot}|${land}`; if (cache.has(k)) return cache.get(k);
+  const R = ROLES[role], p = new Plan(R.w, R.d), r = new Rng(seed * 977 + age * 31 + role.length), S = styleOf(STYLE[age], age, land);
+  if (role === 'home') homes(p, age, S, r, land); else if (role === 'wonder') wonders[age](p, r); else works[role](p, age, S, r);
+  if (land !== 'dry' && (role === 'home' || role === 'learn' || role === 'store')) garden(p, r, R.w, R.d, S, age);
   const w = R.w, d = R.d, turn = (x, z) => (rot === 0 ? [x, z] : rot === 1 ? [z, w - 1 - x] : rot === 2 ? [w - 1 - x, d - 1 - z] : [d - 1 - z, x]);
   const t3 = ([x, y, z]) => { const [a, b] = turn(x, z); return [a, y, b]; };
   const blocks = [];

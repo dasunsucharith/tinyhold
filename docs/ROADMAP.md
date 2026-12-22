@@ -1,5 +1,11 @@
 # Where things stand
 
+## New in 0.3.0
+- Everything is drawn from much finer pieces: smooth ground in quarter blocks, real leaves, blades of grass, round trunks, and surfaces for brick, boards, roof tiles, stone, thatch and more.
+- People have jointed bodies: they walk with planted feet, swing tools with their weight, and carry loads in their arms. Animals have shoulders, knees, manes and a proper gait.
+- Six homelands to choose on the title screen, each with its own climate, houses, clothes and animals. Neighbour villages follow the land they stand on.
+- Towns no longer get stuck when there is no flat place for a wonder, and people replant when the woods thin out.
+
 ## New in 0.2.0
 Twelve landscapes, waterfalls (one near every home), 50 kinds of animals in herds, a journal of finds, composed calm music, a folder for your own tracks (`src/music`), separate music and nature volume. Random disasters are now off unless switched on in Settings. Saves from 0.1.0 keep their old land and old disaster setting.
 

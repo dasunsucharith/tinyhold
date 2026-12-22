@@ -25,7 +25,7 @@ class App {
   }
   // ---- sessions
   use(game) { this.game = game; this.terrain.setWorld(game.world); this.actors.game = game; this.actors.wild.clear(); this.actors.cars = []; this.actors.parts = []; this.linkMind(); }
-  begin(mode, seedText) { let seed = 0; if (seedText) for (const c of seedText) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) | 0; else seed = 1 + Math.floor(Math.random() * 99999); this.use(new Game(Math.abs(seed) || 7)); this.sound.start(); this.setMode(mode); this.ui.start(); this.ui.toast('Tinyhold', this.game.home.year()); }
+  begin(mode, seedText, home) { let seed = 0; if (seedText) for (const c of seedText) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) | 0; else seed = 1 + Math.floor(Math.random() * 99999); this.use(new Game(Math.abs(seed) || 7, null, home)); this.sound.start(); this.setMode(mode); this.ui.start(); this.ui.toast('Tinyhold', this.game.home.year()); }
   resume() { try { this.use(new Game(0, this.saved)); this.sound.start(); this.setMode(this.saved.mode === 'player' ? 'player' : 'god'); this.ui.start(); this.ui.toast(this.game.home.name, `${AGES[this.game.home.age].name}, ${this.game.home.year()}`); } catch (e) { console.error(e); this.ui.toast('That save could not be opened', 'It is untouched. You can still start a new village.'); this.use(new Game(7)); } }
   async save() { if (this.mode === 'title') return false; try { const d = this.game.save(); d.player = this.player?.save(); d.mode = this.mode; await writeSave(d); this.lastSave = performance.now(); return true; } catch (e) { console.error(e); return false; } }
   linkMind() { this.game.askMind = mind.on && mind.model ? (v) => mind.decide(v, this.game) : null; }
@@ -92,7 +92,7 @@ class App {
     const r = clamp(c.dist * 0.56 + 14, 52, st.q.maxR); this.terrain.update(c.x, c.z, r, c.dist);
     // seasons and sky
     const s = U.uSeason.value, k = 1 - Math.exp(-dt * 0.5 * Math.max(1, sp * 0.6)); ['x', 'y', 'z', 'w'].forEach((a, i) => (s[a] += ((g.season === i ? 1 : 0) - s[a]) * k)); const w = g.weather; U.uSnow.value += ((g.season === 3 ? 0.86 : 0) + w.cold * 0.3 - U.uSnow.value) * k; U.uSnow.value = clamp(U.uSnow.value, 0, 1); U.uHeat.value = w.heat; U.uWet.value = U.uSnow.value > 0.3 ? 0 : w.rain; U.uWind.value = w.wind; U.uCloud.value = w.cloud; U.uTime.value += dt * Math.min(2, Math.max(0.35, sp)); U.uFlash.value = this.actors.flash;
-    const p = this.mode === 'player' ? this.player : null; if (p) U.uCut.value.set(p.x, p.y, p.z, 1); else U.uCut.value.w = 0;
+    const p = this.mode === 'player' ? this.player : null; if (p) U.uCut.value.set(p.x, p.y, p.z, 1); else if (!title && c.dist < 60) U.uCut.value.set(c.x, c.y - 1, c.z, 2); else U.uCut.value.w = 0;
     st.light(title ? 9.4 : g.hour, w, U.uCenter.value.x, c.y, U.uCenter.value.y, U.uRadius.value, this.actors.flash); this.actors.update(this.paused ? 0.0001 : dt, { speed: sp, dist: c.dist, y: c.y, selected: this.sel?.p, player: p });
     this.cursor(dt, p); st.lens.uniforms.uBlur.value = st.q.blur * (p ? 0.55 : 1); this.ui.frame((x, y, z) => this.project(x, y, z), dt); this.sound.update(g, U.uNight.value > 0.5, c, dt); if (!title) this.discover(dt); st.render();
     if (!title && performance.now() - this.lastSave > 180000) { this.lastSave = performance.now(); this.save(); }
