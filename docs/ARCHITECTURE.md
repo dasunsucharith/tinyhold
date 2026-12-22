@@ -11,14 +11,18 @@
 
 ## Why it stays fast
 - **The visible circle.** Only chunks that touch the circle around the camera are generated, meshed and drawn. The cut edge is a thin wall of quads rebuilt when the circle moves.
-- **Background meshing.** Workers turn blocks into geometry. Faces with the same block and shading merge into larger rectangles; the shader still draws each tiny block.
+- **Background meshing.** Workers turn blocks into geometry. Faces with the same material and shading merge into larger rectangles.
 - **Seasons, snow and night are shader values**, so they cost no rebuilding.
 - **People, animals, cars, clouds and particles** are rounded shapes in a few instanced batches.
 - **Material and leaf textures are painted once at start-up** (`src/render/bake.js`) from seeded noise, so the shader only looks them up.
 - **Half detail from afar.** When the camera pulls back, chunks are rebuilt with half as many pieces.
 
 ## Fine drawing on a coarse grid
-The simulation, saves and building plans still use whole blocks. Only `src/world/mesher.worker.js` makes them finer: it slopes the ground, turns leaves into cards, logs into round trunks, stepped roofs into slopes and window blocks into windows. `src/world/surface.js` gives the visible ground height, so feet touch what is drawn.
+The simulation, saves and building plans still use whole blocks. Only drawing hides them. `src/world/mesher.worker.js` lays one smooth height field over the ground, turns leaves into cards, logs into round trunks, stepped roofs into slopes and window blocks into windows. `src/world/surface.js` reads the same height field, so feet and wheels touch what is drawn.
+
+- `src/world/arch.js` draws whole building parts. A plan calls `p.shape(kind, data, () => place blocks)`: the blocks stay in the world for building, damage and saves, while the mesher hides them and draws the real shape. Wrapping blocks in `shape` must never change which blocks are placed.
+- `terrain.js` watches how much of each shape still stands. It redraws a part when that changes, and reports a roof that breaks to the physics (`onfall`).
+- `src/render/sculpt.js` holds the sculpted parts of animals and vehicles and paints coats. `src/render/physics.js` moves rubble, logs and falling trees.
 
 - `src/render/rig.js`: joints and rounded shapes. `people.js`: poses, clothes by land and age. `animals.js`: species and gaits. Stride follows the distance really travelled, so feet do not slide.
 - `src/sim/lands.js`: the six homelands, their climate and building styles. `blueprint(role, age, seed, rot, land)` uses them.

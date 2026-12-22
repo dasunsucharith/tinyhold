@@ -1,5 +1,13 @@
 # Where things stand
 
+## New in 0.9.0
+
+- No more block look. The land is one smooth surface with real slopes, cliffs and shores, and the world ends in a clean round cut.
+- Buildings have real roofs, eaves, beams, chimneys, awnings, domes and columns. Modern towers have smooth walls and sheets of reflecting glass.
+- Animals are sculpted: muzzles, ears, horns, manes, hooves, wool, and coats with spots, stripes and patches.
+- Cars, vans, buses, hover vehicles, tanks and planes have shaped bodies. Wheels roll and steer, bodies sway on springs and lean in bends.
+- Physics: rubble, logs and stones hit each other, stack and settle. A broken roof comes down in slabs and beams.
+
 ## New in 0.8.0
 
 - A fuller world: six peoples to begin with, and room for fourteen towns. Older saves gain new neighbours too.

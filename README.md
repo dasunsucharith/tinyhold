@@ -3,7 +3,7 @@
 A living diorama made of very tiny pieces. Six people stop beside a river in the Stone Age. Left alone, they build, learn, marry, argue with the weather and slowly turn a campfire into a city of the future.
 
 - **Play as the god**: shape the land, send gifts, change the seasons, unleash storms, or guide what the village works on.
-- **Walk among them**: a block-building survival view from above. Dig, build, craft, and give materials to the village.
+- **Walk among them**: a building and survival view from above. Dig, build, craft, and give materials to the village.
 - **Just watch**: the camera follows the story by itself.
 
 Choose a homeland first: river meadows, snowy pines, desert oasis, golden savanna, rainforest or bamboo hills. Each has its own houses, clothes and animals.

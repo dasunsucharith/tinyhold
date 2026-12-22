@@ -21,7 +21,7 @@ export function landHome(p, a, S, r, land) {
   const tent = (y, R, id) => p.disc(4, y, 4, R, id, true);
   if (a === 0) {
     if (land === 'cold') { for (let y = 0; y < 5; y++) tent(y, [3.6, 3.6, 3.1, 2.3, 1.2][y], y < 2 ? B.HIDED : r.chance(0.5) ? B.HIDE : B.HIDED); p.box(3, 0, 7, 5, 1, 8, B.HIDED); p.set(4, 0, 8, B.TIMBER); p.set(4, 1, 8, B.TIMBER); p.smoke.push([4, 5, 4]); }
-    else if (land === 'dry') { for (let z = 1; z < 8; z++) for (let x = 0; x < 9; x++) { const y = 3 - Math.abs((x + 2) % 4 - 2) * 0.5 - Math.abs(z - 4) * 0.35 | 0; p.set(x, Math.max(1, y), z, x % 3 === 0 ? B.HIDE : B.HIDED); if (z === 1 || ((x === 0 || x === 8) && z < 7)) p.set(x, 0, z, B.HIDED); } for (const x of [0, 4, 8]) p.box(x, 0, 7, x, 1, 7, B.POST); }
+    else if (land === 'dry') { p.shape('drape', { y: 3 }, () => { for (let z = 1; z < 8; z++) for (let x = 0; x < 9; x++) { const y = 3 - Math.abs((x + 2) % 4 - 2) * 0.5 - Math.abs(z - 4) * 0.35 | 0; p.set(x, Math.max(1, y), z, x % 3 === 0 ? B.HIDE : B.HIDED); if (z === 1 || ((x === 0 || x === 8) && z < 7)) p.set(x, 0, z, B.HIDED); } }); for (const x of [0, 4, 8]) p.box(x, 0, 7, x, 1, 7, B.POST); }
     else if (land === 'savanna') { for (let y = 0; y < 5; y++) tent(y, [3.5, 3.5, 3.2, 2.5, 1.4][y], y < 2 ? B.MUD : B.THATCH); p.set(4, 0, 7, B.TIMBER); p.set(4, 1, 7, B.TIMBER); p.smoke.push([4, 5, 4]); }
     else if (land === 'tropical') { for (const [x, z] of [[1, 1], [7, 1], [1, 7], [7, 7]]) p.box(x, 0, z, x, 3, z, B.LOG); p.box(1, 1, 1, 7, 1, 7, B.PLANK); p.box(1, 2, 1, 7, 3, 1, B.HAY); p.hip(1, 1, 7, 7, 4, B.THATCH); }
     else { for (let y = 0; y < 6; y++) tent(y, 3.7 - y * 0.62, B.THATCH); p.set(4, 0, 7, B.TIMBER); p.set(4, 1, 7, B.TIMBER); p.smoke.push([4, 6, 4]); }

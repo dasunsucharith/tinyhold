@@ -207,14 +207,14 @@ export class World {
   get(x, y, z) { return y < 0 || y >= H ? 0 : this.at(x, z).vox[(y * CS + (z & 31)) * CS + (x & 31)]; }
   groundAt(x, z) { return this.at(x, z).ground[(z & 31) * CS + (x & 31)]; }
   occAt(x, z) { return this.at(x, z).occ[(z & 31) * CS + (x & 31)]; }
-  setGround(x, z, y) { const c = this.at(x, z); c.ground[(z & 31) * CS + (x & 31)] = y; c.edited = true; }
+  setGround(x, z, y) { const c = this.at(x, z), i = (z & 31) * CS + (x & 31); c.ground[i] = y; c.edited = true; c.hf = null; if (c.kinds) c.kinds[i] = 9; }
   setOcc(x, z, v) { const c = this.at(x, z); c.occ[(z & 31) * CS + (x & 31)] = v; c.edited = true; }
   mark(cx, cz) { const c = this.peek(cx, cz); if (c && !c.dirty) { c.dirty = true; this.onDirty?.(c); } }
   set(x, y, z, id) {
     if (y < 1 || y >= H - 1) return;
     const c = this.at(x, z), lx = x & 31, lz = z & 31, i = (y * CS + lz) * CS + lx;
     if (c.vox[i] === id) return;
-    c.vox[i] = id; c.edited = true;
+    c.vox[i] = id; c.edited = true; if (c.kinds) c.kinds[lz * CS + lx] = 9;
     if (id && y > c.maxY) c.maxY = y;
     this.mark(c.cx, c.cz);
     if (lx < 2) this.mark(c.cx - 1, c.cz); if (lx > 29) this.mark(c.cx + 1, c.cz);

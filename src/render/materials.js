@@ -5,7 +5,7 @@ import { bakeMaterials, bakeCards, bakeNoise, bakeWater, bakePuff } from './bake
 
 // Palette texture: row 0 is colour and kind, row 1 says what the stuff is made of.
 const MATS = { // 0 soil, 1 brick, 2 boards, 3 roof tiles, 4 cobbles, 5 plaster, 6 thatch, 7 bark, 8 rock, 9 metal, 10 paving, 11 window, 12 hide and cloth, 13 grass, 14 sand
-  1: 'BRICK BRICKD', 2: 'PLANK PLANKD TIMBER DOOR', 3: 'ROOFRED ROOFBLUE ROOFGREEN SLATE TERRA COPPER', 4: 'COBBLE ROADCOB', 5: 'PLASTER OCHRE ROSE SKY CONCRETE WHITE MARBLE MUD MUDL CLAY SANDSTONE', 6: 'THATCH HAY', 7: 'LOG PINELOG BIRCH BAMBOO CACTUS', 8: 'STONE DEEP MOSS ORE REDROCK REDROCK2 REDROCK3 PEBBLE CHAR', 9: 'IRON STEEL GOLD BELL SOLAR GLASS GLASSD LAMP GLOW', 10: 'PAVE ROADGLOW', 11: 'WINDOW', 12: 'HIDE HIDED CLOTH RED BLUE YELLOW', 13: 'GRASS GRASS2 GRASSDRY SNOWGRASS', 14: 'SAND REDSAND GRAVEL PATH ASPHALT SNOW',
+  1: 'BRICK BRICKD', 2: 'PLANK PLANKD TIMBER DOOR PAINTG', 3: 'ROOFRED ROOFBLUE ROOFGREEN SLATE TERRA COPPER', 4: 'COBBLE ROADCOB', 5: 'PLASTER OCHRE ROSE SKY CONCRETE WHITE MARBLE MUD MUDL CLAY SANDSTONE', 6: 'THATCH HAY', 7: 'LOG PINELOG BIRCH BAMBOO CACTUS', 8: 'STONE DEEP MOSS ORE REDROCK REDROCK2 REDROCK3 PEBBLE CHAR', 9: 'SOLAR', 15: 'STEEL', 16: 'GLASS GLASSD', 17: 'IRON GOLD BELL LAMP GLOW', 10: 'PAVE ROADGLOW', 11: 'WINDOW', 12: 'HIDE HIDED CLOTH RED BLUE YELLOW', 13: 'GRASS GRASS2 GRASSDRY SNOWGRASS', 14: 'SAND REDSAND GRAVEL PATH ASPHALT SNOW',
 };
 const pal = new Float32Array(256 * 8), c = new THREE.Color(), byName = Object.fromEntries(BLOCKS.map((b) => [b.name, b.id]));
 for (const b of BLOCKS) { c.setHex(b.hex); pal.set([c.r, c.g, c.b, b.kind], b.id * 4); }
@@ -49,19 +49,19 @@ const VERT_HEAD = /* glsl */`
 varying vec3 vReal; uniform mat4 uHome;
 #endif
 attribute vec4 aData; attribute float aNq; uniform sampler2D uPal; ${WORLD_U}
-varying vec3 vWP; varying float vAO; flat varying vec4 vPal; flat varying vec3 vFN; varying vec3 vN; varying vec2 vUv2; flat varying int vMode; flat varying float vMat; flat varying float vSeed;
+varying vec3 vWP; varying float vAO; flat varying vec4 vPal; flat varying vec3 vFN; varying vec3 vN; varying vec2 vUv2; flat varying int vMode; flat varying float vMat; flat varying float vSeed; flat varying float vTer; varying vec3 vCol; varying float vGr;
 const vec3 NRM[6]=vec3[6](vec3(1,0,0),vec3(-1,0,0),vec3(0,1,0),vec3(0,-1,0),vec3(0,0,1),vec3(0,0,-1));
 vec3 unpackN(float v,int di){ if(v<.5) return NRM[di]; float a=(floor(v/256.)-128.)/127.,b=(mod(v,256.)-128.)/127.; vec3 n=vec3(a,1.-abs(a)-abs(b),b); if(n.y<0.){ float q=n.x; n.x=(1.-abs(n.z))*(n.x<0.?-1.:1.); n.z=(1.-abs(q))*(n.z<0.?-1.:1.); } return normalize(n); }
 `;
 const SWAY = /* glsl */`
 vec3 transformed = position;
 { vec3 w0=(modelMatrix*vec4(position,1.)).xyz; float am=floor(aData.w/16.)/16.*(.10+uWind*.55);
-  if(am>0.){ float ph=uTime*(1.2+uWind*2.2)+w0.x*.35+w0.z*.27, gust=.6+.4*sin(uTime*.5+w0.x*.05+w0.z*.04); transformed.x+=16.*am*gust*(sin(ph)+.35*sin(ph*2.7+w0.z*3.)+uWind*1.4); transformed.z+=16.*am*gust*.6*cos(ph*.83+w0.x*2.); transformed.y-=16.*am*am*gust*.5; } }
+  if(am>0.){ float ph=uTime*(1.2+uWind*2.2)+w0.x*.35+w0.z*.27, gust=.6+.4*sin(uTime*.5+w0.x*.05+w0.z*.04); transformed.x+=64.*am*gust*(sin(ph)+.35*sin(ph*2.7+w0.z*3.)+uWind*1.4); transformed.z+=64.*am*gust*.6*cos(ph*.83+w0.x*2.); transformed.y-=64.*am*am*gust*.5; } }
 `;
-const VARY = '#include <worldpos_vertex>\n { vWP=(modelMatrix*vec4(position,1.)).xyz; vAO=aData.z; int bi=int(aData.x+.5); vPal=texelFetch(uPal,ivec2(bi,0),0); vMat=texelFetch(uPal,ivec2(bi,1),0).r; int di2=int(aData.y+.5); vFN=NRM[di2]; vN=unpackN(aNq,di2); vMode=int(mod(aData.w,16.)+.5); int ci=gl_VertexID&3; vUv2=vec2(ci==1||ci==2?1.:0.,ci>1?1.:0.); vSeed=float((gl_VertexID>>2)&1023)*.37;\n#ifdef TOPPLE\n vReal=vWP; vWP=(uHome*vec4(position,1.)).xyz;\n#endif\n }';
-const FRAG_HEAD = 'uniform vec3 uSky;\n#ifdef TOPPLE\nvarying vec3 vReal; uniform mat4 uTurn;\n#define RP vReal\n#else\n#define RP vWP\n#endif\n' + WORLD_U + FAST + CLOUDS + CUT + 'varying vec3 vWP; varying float vAO; flat varying vec4 vPal; flat varying vec3 vFN; varying vec3 vN; varying vec2 vUv2; flat varying int vMode; flat varying float vMat; flat varying float vSeed; vec4 gCard=vec4(0.);\n';
+const VARY = '#include <worldpos_vertex>\n { vWP=(modelMatrix*vec4(position,1.)).xyz; vAO=aData.z; int bi=int(aData.x+.5); vPal=texelFetch(uPal,ivec2(bi,0),0); vMat=texelFetch(uPal,ivec2(bi,1),0).r; int di2=int(aData.y+.5); vFN=NRM[di2]; vN=unpackN(aNq,di2); vMode=int(mod(aData.w,16.)+.5); vTer=vMode==6?1.:0.; if(vMode==6) vMode=0; vCol=vPal.rgb; vGr=vPal.a>.5&&vPal.a<1.5||vPal.a>4.5&&vPal.a<5.5&&vPal.g>vPal.r*1.05&&vPal.g>vPal.b*1.6?1.:0.; int ci=gl_VertexID&3; vUv2=vec2(ci==1||ci==2?1.:0.,ci>1?1.:0.); vSeed=float((gl_VertexID>>2)&1023)*.37;\n#ifdef TOPPLE\n vReal=vWP; vWP=(uHome*vec4(position,1.)).xyz;\n#endif\n }';
+const FRAG_HEAD = 'uniform vec3 uSky;\n#ifdef TOPPLE\nvarying vec3 vReal; uniform mat4 uTurn;\n#define RP vReal\n#else\n#define RP vWP\n#endif\n' + WORLD_U + FAST + CLOUDS + CUT + 'varying vec3 vWP; varying float vAO; flat varying vec4 vPal; flat varying vec3 vFN; varying vec3 vN; varying vec2 vUv2; flat varying int vMode; flat varying float vMat; flat varying float vSeed; flat varying float vTer; varying vec3 vCol; varying float vGr; vec4 gCard=vec4(0.);\n';
 const CLIP = /* glsl */`
-{ if(RP.y<uPlane) discard; vec2 cb=floor(RP.xz-vFN.xz*.02)+.5; if(distance(cb,uCenter)>uRadius+(vMode>0?.6:0.)) discard;
+{ if(RP.y<uPlane) discard; if(distance(RP.xz,uCenter)>uRadius+(vMode>0?.6:0.)) discard;
   #ifdef CUTOUT
   if(vMode==5){ if(vPal.a<2.5&&uSeason.w>.45||vPal.a>6.5&&uSeason.w>.45) discard; }
   else if(vMode>0){ gCard=cardAt(vMode,vUv2,vSeed); if(cutCard(vMode,gCard,length(fwidth(vUv2)),vPal.a,uSeason.w)) discard; }
@@ -72,21 +72,32 @@ const CLIP = /* glsl */`
 const SURFACE = /* glsl */`
 uniform sampler2DArray uMats; uniform sampler2D uWatr;
 #define WLINE ${(WL + 0.82).toFixed(2)}
+float seam(float x,float p,float w,float f){ float d=abs(fract(x/p+.5)-.5)*p; return (1.-smoothstep(w,w+f+.01,d))*min(1.,2.*w/(f+.001)+.25); }
 vec2 surfUV(vec3 p,vec3 n){ vec3 a=abs(n); if(a.y>.94) return p.xz; if(vMat>2.5&&vMat<3.5||vMat>5.5&&vMat<6.5){ if(a.y>.3){ vec3 t=normalize(vec3(n.z,0.,-n.x)+1e-4); return vec2(dot(p,t),p.y*1.35); } } if(a.y>.7) return p.xz; return a.x>a.z?p.zy:p.xy; }
 `;
 const COLOR = /* glsl */`
-vec3 bp=floor(vWP-vFN*.02), mp=floor(vWP*4.-vFN*.05); float kd=vPal.a; vec3 col=vPal.rgb; float glowE=0.; vec3 glowC=vec3(0.); gN=normalize(vN); float gGlass=0.;
+vec3 bp=floor(vWP-vFN*.02); float kd=vPal.a; vec3 col=vTer>.5?vCol:vPal.rgb; float rockK=0.; float glowE=0.; vec3 glowC=vec3(0.); gN=normalize(vN); float gGlass=0.;
 {
-  float hb=h31(mp), low=vn(vWP.xz*.045), mid=vn(vWP.xz*.16+7.); int mat=int(vMat+.5); float px=length(fwidth(vWP)); float nearK=(1.-smoothstep(.05,.42,px))*uDetail;
-  if(vMode==0){ vec2 su=surfUV(vWP,gN); vec4 t=texture(uMats,vec3(su*.25,vMat)); vec3 two=mat==1?vec3(.46,.41,.35):mat==11?vec3(.78,.73,.64):vPal.r>.7?vec3(.07,.06,.055):col*.8; gGlass=mat==11?1.-step(.5,t.g):0.; col=mix(col*t.r*2.,two,t.g*(mat==11?1.:.9));
+  float hb=vn(vWP.xz*1.9+vWP.y*1.3), low=vn(vWP.xz*.045), mid=vn(vWP.xz*.16+7.); int mat=int(vMat+.5); float px=length(fwidth(vWP)); float nearK=(1.-smoothstep(.05,.42,px))*uDetail;
+  if(vTer>.5){ // open land: turf or sand on top, bare rock where it grows steep, one flowing into the other
+    vec3 a=abs(gN); float oth=vMat>12.5&&vMat<13.5?14.:vMat; vec2 tp=vWP.xz*.25; vec4 t=mix(texture(uMats,vec3(tp,oth)),texture(uMats,vec3(tp,13.)),vGr); col*=t.r*2.; vec2 b=(t.ba-.5)*2.*nearK;
+    rockK=smoothstep(.71,.52,gN.y+(mid-.5)*.20+(vn(vWP.xz*1.1+vWP.y*.7)-.5)*.10); float sx=a.x/(a.x+a.z+1e-4); sx=smoothstep(.3,.7,sx); vec3 rc=mix(vCol*.86,vec3(.235,.222,.205)*(.82+.4*low),vGr); vec4 r=mix(texture(uMats,vec3(vWP.xy*.21,8.)),texture(uMats,vec3(vWP.zy*.21,8.)),sx); rc*=r.r*2.*(.86+.22*vn(vec2(vWP.y*1.7+mid*2.,3.)));
+    vec3 so=vec3(.20,.12,.065)*t.r*2.; float edge=rockK*(1.-rockK)*4.; vec3 n0=gN; gN=normalize(mix(n0+vec3(b.x,0.,b.y),n0+vec3((r.b-.5)*2.*nearK*(1.-sx),(r.a-.5)*2.*nearK,(r.b-.5)*2.*nearK*sx),rockK)); col=mix(col,so,edge*.45*vGr); if(rockK>.0) col=mix(col,rc,rockK*(1.-edge*.25)); }
+  else if(vMode==0&&mat>14){ // smooth modern skins: wide panels, sheets of glass, plain metal
+    vec2 su=surfUV(vWP,gN); float w=px*.7, low2=vn(su*vec2(.5,.35)+3.);
+    if(mat==15){ float j=max(seam(su.x,4.,.022,w),seam(su.y,4.,.022,w))*nearK; col*=(.93+.12*low2)*(1.-.42*j); }
+    else if(mat==16){ float m=max(seam(su.x,1.5,.055,w),max(seam(su.y,4.,.10,w),seam(su.y-1.4,4.,.03,w))); gGlass=1.-m; col=mix(col*vec3(.42,.50,.56),vec3(.30,.33,.36),m); }
+    else col*=.92+.14*vn(su*vec2(1.,9.)); }
+  else if(vMode==0){ vec2 su=surfUV(vWP,gN); vec4 t=texture(uMats,vec3(su*.25,vMat)); vec3 two=mat==1?vec3(.46,.41,.35):mat==11?vec3(.78,.73,.64):vPal.r>.7?vec3(.07,.06,.055):col*.8; gGlass=mat==11?1.-step(.5,t.g):0.; col=mix(col*t.r*2.,two,t.g*(mat==11?1.:.9));
     vec2 b=(t.ba-.5)*2.*nearK; vec3 a=abs(gN),tu=a.y>.7&&!(vMat>2.5&&vMat<3.5&&a.y<.94)?vec3(1,0,0):a.y>.3?normalize(vec3(gN.z,0.,-gN.x)+1e-4):a.x>a.z?vec3(0,0,1):vec3(1,0,0),tv=a.y>.94||(a.y>.7&&!(vMat>2.5&&vMat<3.5))?vec3(0,0,1):vec3(0,1,0); gN=normalize(gN+tu*b.x+tv*b.y); }
-  if(kd>.5&&kd<1.5||kd>4.5&&kd<5.5&&col.g>col.r*1.05&&col.g>col.b*1.6){ // grass
+  if(vTer>.5?vGr>.01:(kd>.5&&kd<1.5||kd>4.5&&kd<5.5&&col.g>col.r*1.05&&col.g>col.b*1.6)){ // grass
+    vec3 bare=col;
     col*=mix(vec3(.80,.90,.82),vec3(1.16,1.07,.90),low); col*=.90+.20*mid;
     vec3 sp=col*vec3(.98,1.10,.92), au=mix(col,vec3(.46,.33,.10),.42+.2*mid), wi=mix(col,vec3(.42,.40,.27),.45);
-    col=sp*uSeason.x+col*uSeason.y+au*uSeason.z+wi*uSeason.w; col=mix(col,vec3(.17,.33,.07)*(.8+.4*mid),uLush); col=mix(col,vec3(.62,.47,.19)*(.85+.3*mid),uHeat*.72); if(vMode==0&&vFN.y>.5) col*=.93+.12*hb;
+    col=sp*uSeason.x+col*uSeason.y+au*uSeason.z+wi*uSeason.w; col=mix(col,vec3(.17,.33,.07)*(.8+.4*mid),uLush); col=mix(col,vec3(.62,.47,.19)*(.85+.3*mid),uHeat*.72); if(vMode==0&&vFN.y>.5) col*=.93+.12*hb; if(vTer>.5) col=mix(bare,col,vGr*(1.-rockK));
   } else if(kd>1.5&&kd<2.5){ // leaves
-    vec2 tc=floor(vWP.xz/6.); float q=h21(tc+3.); col*=.84+.34*vn(vWP.xz*.12+vWP.y*.1); col*=mix(vec3(.9,.95,.9),vec3(1.12,1.05,.9),q);
-    vec3 au=q<.34?vec3(.78,.24,.05):q<.62?vec3(.86,.46,.06):q<.84?vec3(.66,.11,.05):col*vec3(1.3,1.,.7); vec3 wi=mix(vec3(.24,.17,.11),vec3(.34,.27,.19),q);
+    float q=clamp((vn(vWP.xz*.21+3.)*.75+vn(vWP.xz*.9)*.25-.5)*1.9+.5,0.,1.); col*=.84+.34*vn(vWP.xz*.12+vWP.y*.1); col*=mix(vec3(.9,.95,.9),vec3(1.12,1.05,.9),q);
+    vec3 au=mix(mix(vec3(.66,.11,.05),vec3(.80,.26,.05),smoothstep(.12,.34,q)),mix(vec3(.88,.48,.06),col*vec3(1.3,1.,.7),smoothstep(.72,.9,q)),smoothstep(.4,.62,q)); vec3 wi=mix(vec3(.24,.17,.11),vec3(.34,.27,.19),q);
     col=col*vec3(1.03,1.13,.9)*uSeason.x+col*uSeason.y+au*(.7+.5*gCard.b)*uSeason.z+wi*uSeason.w; col=mix(col,vec3(.45,.33,.13),uHeat*.4);
   } else if(kd>6.5&&kd<7.5){ vec3 su=vec3(.16,.42,.11); col=col*uSeason.x+mix(col,su,.12)*uSeason.y+vec3(.85,.33,.12)*uSeason.z+vec3(.3,.22,.18)*uSeason.w; }
   else if(kd>2.5&&kd<3.5) col*=.82+.3*vn(vWP.xz*.2+vWP.y*.15);
@@ -95,11 +106,11 @@ vec3 bp=floor(vWP-vFN*.02), mp=floor(vWP*4.-vFN*.05); float kd=vPal.a; vec3 col=
   float up=smoothstep(.25,.75,vN.y); if(vWP.y<WLINE&&up>.3&&vMode==0&&vPal.r>.45&&vPal.r<.9){ float uw=smoothstep(0.,1.2,WLINE-vWP.y); gN=normalize(mix(gN,vec3(0.,1.,0.),uw*.9)); col=mix(col,vec3(.60,.52,.36)*(.85+.3*mid),uw*.6); }
   if(kd!=6.) { float cover=smoothstep(.0,.35,uSnow*1.35-.38*vn(vWP.xz*.23)-.12*vn(vWP.xz*3.)); float amt=up*cover; if(vMode>0||kd>4.5&&kd<5.5) amt=cover*(vMode==0?.6:.75); if(mat==11) amt=0.; col=mix(col,vec3(.86,.92,.99)*(.95+.05*hb),amt); gN=normalize(mix(gN,vN,amt*.8)); }
   if(vMode==0&&up>.6){ // fallen leaves in autumn, puddles after rain
-    float lf=step(.80,h31(floor(vWP*vec3(5.,1.,5.))+9.))*smoothstep(.42,.66,vn(vWP.xz*.12+3.))*uSeason.z*step(.5,step(.5,kd)*step(kd,1.5)); col=mix(col,mix(vec3(.72,.26,.06),vec3(.82,.52,.10),h31(floor(vWP*5.)+4.)),lf*.8);
+    vec2 lp=vWP.xz*4.2,lc=floor(lp); float lh=h21(lc+9.),la=lh*40.; vec2 lq=fract(lp)-.5-.3*(vec2(h21(lc+3.),h21(lc+5.))-.5); lq=mat2(cos(la),sin(la),-sin(la),cos(la))*lq; float lf=step(.72,lh)*smoothstep(.26,.18,length(lq*vec2(1.,1.9)))*smoothstep(.42,.66,vn(vWP.xz*.12+3.))*uSeason.z*step(.5,step(.5,kd)*step(kd,1.5)); col=mix(col,mix(vec3(.72,.26,.06),vec3(.82,.52,.10),h21(lc+4.)),lf*.85);
     float pd=smoothstep(.60,.68,vn(vWP.xz*.42+11.))*step(.985,vN.y)*smoothstep(.25,.9,uWet)*(1.-uSnow); if(kd>3.5) pd=0.; float rp=sin(length(fract(vWP.xz*.8)-.5)*34.-uTime*9.+h21(floor(vWP.xz*.8))*6.)*uRainy; col=mix(col,mix(col*.45,uSkyC,.55+.10*rp),pd*.75); }
   col*=1.-up*uWet*.30*(1.-uSnow);
-  if(kd>3.5&&kd<4.5){ float lit=step(.38,h31(floor(bp/vec3(2.,4.,2.))+.5)); float g=mat==11?gGlass:1.; glowC=mix(vec3(1.,.62,.24),vec3(1.,.83,.55),h31(floor(bp/vec3(2.,4.,2.)))); glowE=uNight*lit*1.35*g; vec3 V=normalize(cameraPosition-vWP),R=reflect(-V,normalize(vN)); float fr=.10+.75*pow(1.-abs(dot(V,vN)),3.); vec3 skyc=mix(vec3(.50,.47,.40),mix(vec3(.80,.86,.90),vec3(.38,.60,.86),smoothstep(0.,.7,R.y)),smoothstep(-.12,.12,R.y)); col=mix(col,skyc*(1.-uNight*.9),fr*g); }
-  if(kd>5.5&&kd<6.5){ glowC=vPal.rgb*(.85+.3*sin(uTime*7.+hb*20.)*step(vPal.b,.4)); glowE=1.7; }
+  if(kd>3.5&&kd<4.5){ float lit=step(.38,h31(floor(bp/vec3(2.,4.,2.))+.5)); float g=mat==11||mat==16?gGlass:1.; glowC=mix(vec3(1.,.62,.24),vec3(1.,.83,.55),h31(floor(bp/vec3(2.,4.,2.)))); glowE=uNight*lit*1.35*g; vec3 V=normalize(cameraPosition-vWP),R=reflect(-V,normalize(vN)); float fr=.10+.75*pow(1.-abs(dot(V,vN)),3.); vec3 skyc=mix(vec3(.50,.47,.40),mix(vec3(.80,.86,.90),vec3(.38,.60,.86),smoothstep(0.,.7,R.y)),smoothstep(-.12,.12,R.y)); if(mat==16){ skyc*=.80+.34*vn(R.xz*3.+R.y*5.+floor(surfUV(vWP,vFN)/vec2(1.5,4.))*.13); fr=.34+.6*pow(1.-abs(dot(V,vN)),3.); } col=mix(col,skyc*(1.-uNight*.9),fr*g); }
+  if(kd>5.5&&kd<6.5){ glowC=vPal.rgb*(.85+.3*sin(uTime*7.+hb*20.)*step(vPal.b,.4)); glowE=.85+.85*uNight; }
   if(kd>7.5){ glowC=vec3(1.,.72,.34); glowE=uNight*2.6+.1; }
   float ao=vAO/3.; col*=mix(.50,1.,ao);
   if(vWP.y<WLINE-.1&&vFN.y>.5&&vPal.r>.55&&vMode==0){ vec2 cq=vWP.xz*.16; float ca=min(texture2D(uWatr,cq+uTime*vec2(.013,.009)).a,texture2D(uWatr,cq*1.13-uTime*vec2(.011,.014)).a); col+=vec3(.75,.86,.70)*pow(1.-ca,6.)*(1.-uNight)*(1.-uCloud*.6)*smoothstep(0.,.8,WLINE-vWP.y); } // light dancing on the bed
@@ -116,7 +127,7 @@ const LIT = /* glsl */`float faceDirection=1.;
  vec3 normal=normalize((viewMatrix*vec4(gN,0.)).xyz); vec3 nonPerturbedNormal=normal;`;
 // Wet stone, glass, metal and glazed tiles catch the sun and the sky; leaves glow with the sun behind them; fresh snow glitters.
 const SHINE = /* glsl */`{ vec3 V=normalize(cameraPosition-RP),H=normalize(uSun+V); float nl=dot(gN,uSun),nv=max(dot(gN,V),0.),lit=nl>.03?clamp(reflectedLight.directDiffuse.g*3.14159/max(diffuseColor.g*uSunC.g*nl,1e-4),0.,1.):0., up2=smoothstep(.25,.75,vN.y); int mt=int(vMat+.5);
-  float gl=vMode>0?0.:mt==9?.55:mt==11?.75*gGlass:mt==3?.14:mt==10?.08:mt==8?.05:0.; gl=max(gl,uWet*(1.-uSnow)*(vMode>0?.08:.05+.38*up2)*(1.-smoothstep(50.,170.,distance(cameraPosition,RP))*.85)); float e=mix(18.,190.,gl);
+  float gl=vMode>0?0.:mt==9||mt==17?.55:mt==15?.3:mt==16?.85*gGlass:mt==11?.75*gGlass:mt==3?.14:mt==10?.08:mt==8?.05:0.; gl=max(gl,uWet*(1.-uSnow)*(vMode>0?.08:.05+.38*up2)*(1.-smoothstep(50.,170.,distance(cameraPosition,RP))*.85)); float e=mix(18.,190.,gl);
   reflectedLight.directDiffuse+=uSunC*lit*pow(max(dot(gN,H),0.),e)*gl*(.35+e*.012); reflectedLight.indirectDiffuse+=mix(uSky,uSkyC,.5)*gl*(.04+.85*pow(1.-nv,4.));
   if(vMode>0&&vMode<5||vMode==5){ float tr=pow(max(dot(-V,uSun)*.5+.5,0.),3.); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.15,1.2,.6)*uSunC*tr*(.10+.22*lit)*(1.-uSnow)*(vAO/3.*.7+.3); }
   float sp=step(.9965,h31(floor(vWP*15.)+floor(V*9.)))*smoothstep(.5,.9,uSnow)*up2*lit; reflectedLight.directDiffuse+=uSunC*sp*1.3; }`;
@@ -160,10 +171,10 @@ export function waterMaterial(curtain = false) {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aData; uniform float uTime,uWind; varying vec3 vWP; varying vec3 vWD; ${curtain ? 'attribute vec3 aN;' : ''}\n${WAVE}`)
       .replace('#include <beginnormal_vertex>', curtain ? 'vec3 objectNormal=aN;' : 'vec3 objectNormal=vec3(0,1,0);')
-      .replace('#include <begin_vertex>', curtain ? `vec3 transformed=position; if(position.y>${WL}.5) transformed.y+=swell(position.xz,aData.x/16.);` : 'vec3 transformed=position; {vec3 w=(modelMatrix*vec4(position,1.)).xyz; if(aData.w<.5) transformed.y+=16.*swell(w.xz,aData.x/16.);}')
+      .replace('#include <begin_vertex>', curtain ? `vec3 transformed=position; if(position.y>${WL}.5) transformed.y+=swell(position.xz,aData.x/16.);` : 'vec3 transformed=position; {vec3 w=(modelMatrix*vec4(position,1.)).xyz; if(aData.w<.5) transformed.y+=64.*swell(w.xz,aData.x/16.);}')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWD=vec3(aData.x/16.,aData.z/255.,aData.w);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WORLD_U + FAST + CLOUDS + 'uniform sampler2D uWatr,uMirr,uScene,uDepth,uVol; uniform float uDeep; uniform vec2 uPix,uNF; uniform vec3 uFogC; float lz(float d){ return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x)); } uniform mat4 uMirM; uniform float uMirOn; uniform vec4 uRip[12]; uniform vec3 uSky; varying vec3 vWP; varying vec3 vWD; vec3 wE=vec3(0.);')
-      .replace('#include <clipping_planes_fragment>', curtain ? '' : 'if(distance(floor(vWP.xz)+.5,uCenter)>uRadius) discard;')
+      .replace('#include <clipping_planes_fragment>', curtain ? '' : 'if(distance(vWP.xz,uCenter)>uRadius) discard;')
       .replace('#include <color_fragment>', curtain ? /* glsl */`
       { float dn=clamp((WLINE-vWP.y)*.2,0.,1.); vec2 q=vec2(vWP.x+vWP.z,vWP.y); float ray=smoothstep(.45,.8,vn(vec2(q.x*.5+uTime*.12,q.y*.12)))*(1.-dn); vec3 c=mix(vec3(.10,.40,.43),vec3(.015,.10,.17),dn)+vec3(.10,.16,.14)*ray; float top=smoothstep(.22,.0,WLINE-vWP.y); c=mix(c,vec3(.55,.78,.80),top*.55); diffuseColor=vec4(mix(c,vec3(.62,.80,.90),uSnow*.7*(1.-dn)),mix(.62,.90,dn)); }` : /* glsl */`
       { vec2 p=vWP.xz; float t=uTime,d=vWD.x; vec3 V=normalize(cameraPosition-vWP);
@@ -213,14 +224,14 @@ export function strataMaterial() {
   const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'strata';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aN; attribute vec4 aData; uniform sampler2D uPal; varying vec3 vWP; varying float vG; flat varying vec3 vFN; flat varying vec4 vPal;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal=aN;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP=position; vG=aData.y; vFN=aN; vPal=texelFetch(uPal,ivec2(int(aData.x+.5),0),0);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WORLD_U + NOISE + 'varying vec3 vWP; varying float vG; flat varying vec3 vFN; flat varying vec4 vPal;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aN; attribute vec4 aData; uniform sampler2D uPal; varying vec3 vWP; varying float vG; varying float vArc; flat varying vec4 vPal;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal=aN;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP=position; vG=aData.y; vArc=aData.z; vPal=texelFetch(uPal,ivec2(int(aData.x+.5),0),0);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WORLD_U + NOISE + 'varying vec3 vWP; varying float vG; varying float vArc; flat varying vec4 vPal;')
       .replace('#include <color_fragment>', /* glsl */`
-      { vec3 b=floor(vWP*4.-vFN*.05)/4.; float d=vG-vWP.y+1.; float al=b.x*.7+b.z*.6; float w=b.y+3.*vn(vec2(al*.05,3.))+1.5*vn(vec2(al*.16,9.)); vec3 c;
-        if(d<.4) c=vPal.rgb*(vPal.a>.5&&vPal.a<1.5?mix(vec3(1.),vec3(.95,.8,.55),uSeason.z*.7):vec3(1.)); else if(d<3.5) c=mix(vec3(.27,.13,.055),vec3(.20,.095,.04),step(1.5,d)); else if(w<14.) c=vec3(.085,.092,.12); else { float k=mod(floor(w*.5),4.); c=k<1.?vec3(.26,.27,.30):k<2.?vec3(.34,.27,.21):k<3.?vec3(.21,.22,.26):vec3(.30,.31,.33); }
-        if(d<.4&&uSnow>.5) c=mix(c,vec3(.9,.95,1.),.8); float h=h31(b); c*=.84+.3*h; if(d>5.&&h>.985) c=vec3(.75,.42,.16); else if(d>8.&&h<.006) c=vec3(.2,.62,.66);
-        vec2 sp=abs(vFN.x)>.5?vWP.zy:vWP.xy; float rk=vn(sp*vec2(.9,2.4))*.55+vn(sp*vec2(2.6,5.))*.3+vn(sp*9.)*.15; float cr=abs(vn(sp*vec2(.6,1.7)+4.)-.5)*2.; c*=(.66+.62*rk)*mix(.72,1.,smoothstep(0.,.10,cr)); if(d>.5&&d<5.){ float st=vn(sp*4.); c=mix(c,vec3(.30,.27,.24)*(.8+.4*rk),step(.80,st)*.8); } diffuseColor.rgb=c; }`);
+      { float al=vArc; vec3 b=vec3(al,vWP.y,0.); float d=vG-vWP.y+.18*(vn(vec2(al*.9,2.))-.5); float w=b.y+3.*vn(vec2(al*.05,3.))+1.5*vn(vec2(al*.16,9.)); vec3 c;
+        if(d<.35) c=vPal.rgb*(vPal.a>.5&&vPal.a<1.5?mix(vec3(1.),vec3(.95,.8,.55),uSeason.z*.7):vec3(1.)); else if(d<3.5) c=mix(vec3(.27,.13,.055),vec3(.20,.095,.04),step(1.5,d)); else if(w<14.) c=vec3(.085,.092,.12); else { float k=mod(floor(w*.5),4.); c=k<1.?vec3(.26,.27,.30):k<2.?vec3(.34,.27,.21):k<3.?vec3(.21,.22,.26):vec3(.30,.31,.33); }
+        if(d<.4&&uSnow>.5) c=mix(c,vec3(.9,.95,1.),.8); float h=vn(b.xy*1.6+7.); c*=.86+.26*h; if(d>5.){ float o1=vn(b.xy*1.1+31.),o2=vn(b.xy*1.3+57.); c=mix(c,vec3(.75,.42,.16),smoothstep(.90,.93,o1)); c=mix(c,vec3(.2,.62,.66),smoothstep(.92,.95,o2)*step(8.,d)); }
+        vec2 sp=b.xy; float rk=vn(sp*vec2(.9,2.4))*.55+vn(sp*vec2(2.6,5.))*.3+vn(sp*9.)*.15; float cr=abs(vn(sp*vec2(.6,1.7)+4.)-.5)*2.; c*=(.66+.62*rk)*mix(.72,1.,smoothstep(0.,.10,cr)); if(d>.5&&d<5.){ float st=vn(sp*4.); c=mix(c,vec3(.30,.27,.24)*(.8+.4*rk),step(.80,st)*.8); } diffuseColor.rgb=c; }`);
   };
   return m;
 }

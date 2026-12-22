@@ -41,6 +41,7 @@ def('REDSAND', 0xd98850); def('REDROCK', 0xc0603a, 0, { hard: 2 }); def('REDROCK
 def('LAVENDER', 0x9a78e0, 5, deco); def('SUNFLOWER', 0xffc02e, 5, deco); def('TALLGRASS', 0xd8bd62, 5, deco); def('ORCHID', 0xff6fa8, 5, deco);
 def('FALLS', 0xbfeaf5, 0, { opaque: false, solid: false });
 export const BLOCKS = defs;
+def('PAINTG', 0x3f7a5c);
 export { B };
 export const OPAQUE = new Uint8Array(256), SOLID = new Uint8Array(256), DECO = new Uint8Array(256);
 for (const d of defs) { OPAQUE[d.id] = +d.opaque; SOLID[d.id] = +d.solid; DECO[d.id] = +d.deco; }

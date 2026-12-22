@@ -1,8 +1,8 @@
 {
   "name": "tinyhold",
   "productName": "Tinyhold",
-  "version": "0.8.0",
-  "description": "A tiny-block diorama where a village grows on its own while you watch over it.",
+  "version": "0.9.0",
+  "description": "A living diorama where a village grows on its own while you watch over it.",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
