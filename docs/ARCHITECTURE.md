@@ -23,6 +23,7 @@ The simulation, saves and building plans still use whole blocks. Only drawing hi
 - `src/world/arch.js` draws whole building parts. A plan calls `p.shape(kind, data, () => place blocks)`: the blocks stay in the world for building, damage and saves, while the mesher hides them and draws the real shape. Wrapping blocks in `shape` must never change which blocks are placed.
 - `terrain.js` watches how much of each shape still stands. It redraws a part when that changes, and reports a roof that breaks to the physics (`onfall`).
 - `src/render/sculpt.js` holds the sculpted parts of animals and vehicles and paints coats. `src/render/physics.js` moves rubble, logs and falling trees.
+- `src/render/rooms.js` furnishes the one building that stands open and seats the people who are in it (`p.hidden` at home, or `p.in` while a task runs indoors). Building plans carry `room` (walls, floor height, floors, door). The cut itself is `opened()` in `materials.js`, shared by the picture and the shadows. `src/render/cabins.js` does the same for vehicles.
 
 - `src/render/rig.js`: joints and rounded shapes. `people.js`: poses, clothes by land and age. `animals.js`: species and gaits. Stride follows the distance really travelled, so feet do not slide.
 - `src/sim/lands.js`: the six homelands, their climate and building styles. `blueprint(role, age, seed, rot, land)` uses them.

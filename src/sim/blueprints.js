@@ -37,7 +37,7 @@ class Plan {
 function body(p, S, r, x0, z0, x1, z1, floors, o = {}) {
   const wall = o.wall ?? r.pick(S.walls), roof = o.roof ?? r.pick(S.roofs), fh = S.fh, top = floors * fh, shape = o.shape ?? S.roof;
   const door = o.door ?? Math.floor((x0 + x1) / 2), curtain = wall === B.GLASS || wall === B.GLASSD;
-  p.box(x0, -1, z0, x1, -1, z1, S.base);
+  p.room ??= { x0, z0, x1, z1, y0: 0, fh, floors, door }; p.box(x0, -1, z0, x1, -1, z1, S.base);
   for (let y = 0; y < top; y++) {
     const f = Math.floor(y / fh), q = y % fh, line = q === fh - 1;
     for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
@@ -180,12 +180,14 @@ export function blueprint(role, age, seed, rot, land = 'temperate') {
   const R = ROLES[role], p = new Plan(R.w, R.d), r = new Rng(seed * 977 + age * 31 + role.length), S = styleOf(STYLE[age], age, land);
   if (role === 'home') homes(p, age, S, r, land); else if (role === 'wonder') wonders[age](p, r); else works[role](p, age, S, r);
   if (land !== 'dry' && (role === 'home' || role === 'learn' || role === 'store')) garden(p, r, R.w, R.d, S, age);
+  // where people can be inside it, if there is an inside (drawn by render/rooms.js)
+  if (role === 'home') { if (age === 0 ? land !== 'dry' && land !== 'tropical' : land === 'savanna' && age < 5) p.room = { round: [4.5, 4.5, 2.35], y0: 0, fh: 4, floors: 1 }; else if (land === 'tropical' && age && age < 6) p.room = { x0: 1, z0: 1, x1: 7, z1: 6, y0: 3, fh: 4, floors: 1, door: 4 }; else if (p.room && age >= 3 && age <= 5 && (land === 'temperate' || land === 'cold')) p.room.flue = true; } else if (role === 'guard') p.room = { x0: 1, z0: 1, x1: 5, z1: 5, y0: 0, fh: 5, floors: Math.max(1, Math.floor([0, 0, 11, 13, 16, 12, 12, 14, 22][age] / 5)), door: 3 };
   const w = R.w, d = R.d, turn = (x, z) => (rot === 0 ? [x, z] : rot === 1 ? [z, w - 1 - x] : rot === 2 ? [w - 1 - x, d - 1 - z] : [d - 1 - z, x]);
   const t3 = ([x, y, z]) => { const [a, b] = turn(x, z); return [a, y, b]; };
   const blocks = [], parts = p.parts.map((q) => ({ ...q, cells: [] }));
   for (const [key, id] of p.m) { const [x, z] = turn((key & 255) - 64, ((key >> 8) & 255) - 64), b = [x, (key >> 16) - 8, z, id], o = p.own.get(key); blocks.push(b); if (o && id) parts[o - 1].cells.push(b); }
   blocks.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]);
   const side = rot % 2 === 1, spin = p.spin && { ...p.spin, ...(([x, y, z]) => ({ x, y, z }))(t3([p.spin.x, p.spin.y, p.spin.z])), rot }, glow = p.glow && { ...p.glow, ...(([x, y, z]) => ({ x, y, z }))(t3([p.glow.x, p.glow.y, p.glow.z])) };
-  const out = { w: side ? d : w, d: side ? w : d, W: w, D: d, rot, role, blocks, parts: parts.filter((q) => q.cells.length), door: turn(w >> 1, d), smoke: p.smoke.map(t3), crops: p.crops.map(t3), spin, glow, open: p.open };
+  const out = { w: side ? d : w, d: side ? w : d, W: w, D: d, rot, role, blocks, parts: parts.filter((q) => q.cells.length), door: turn(w >> 1, d), smoke: p.smoke.map(t3), crops: p.crops.map(t3), spin, glow, open: p.open, room: p.room };
   cache.set(k, out); return out;
 }

@@ -17,7 +17,7 @@ export const blockColor = BLOCKS.map((b) => new THREE.Color(b.hex));
 export const U = {
   uPal: { value: palTex }, uMats: { value: bakeMaterials() }, uCards: { value: bakeCards() }, uNoi: { value: bakeNoise() }, uTime: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uRadius: { value: 90 },
   uSeason: { value: new THREE.Vector4(1, 0, 0, 0) }, uSnow: { value: 0 }, uHeat: { value: 0 }, uWet: { value: 0 }, uRainy: { value: 0 }, uWatr: { value: bakeWater() }, uPuff: { value: bakePuff() }, uDrift: { value: new THREE.Vector2() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uMirr: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirOn: { value: 0 }, uPlane: { value: 0 }, uRip: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uLush: { value: 0 }, uSkyC: { value: new THREE.Color(0x9fc4dc) }, uNight: { value: 0 }, uWind: { value: 0.2 }, uCloud: { value: 0.2 },
-  uCut: { value: new THREE.Vector4() }, uSky: { value: new THREE.Color() }, uFlash: { value: 0 }, uDetail: { value: 1 },
+  uCut: { value: new THREE.Vector4() }, uOpenA: { value: new THREE.Vector4() }, uOpenC: { value: new THREE.Vector4() }, uOpenD: { value: new THREE.Vector2(0, 0) }, uSky: { value: new THREE.Color() }, uFlash: { value: 0 }, uDetail: { value: 1 },
   // what the second half of the frame may look at: the solid scene, its depth, and the lit air (see air.js)
   uScene: { value: null }, uDepth: { value: null }, uVol: { value: null }, uDeep: { value: 0 }, uPix: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector4(1, 1, 0, 0) }, uNF: { value: new THREE.Vector2(2, 1600) }, uCamP: { value: new THREE.Vector3() }, uMist: { value: new THREE.Vector4(0, 7, 0.8, 0) }, uFogC: { value: new THREE.Color() }, uFocus: { value: 100 }, uCeil: { value: 84 }, uVeil: { value: 1 },
 };
@@ -59,9 +59,13 @@ vec3 transformed = position;
   if(am>0.){ float ph=uTime*(1.2+uWind*2.2)+w0.x*.35+w0.z*.27, gust=.6+.4*sin(uTime*.5+w0.x*.05+w0.z*.04); transformed.x+=64.*am*gust*(sin(ph)+.35*sin(ph*2.7+w0.z*3.)+uWind*1.4); transformed.z+=64.*am*gust*.6*cos(ph*.83+w0.x*2.); transformed.y-=64.*am*am*gust*.5; } }
 `;
 const VARY = '#include <worldpos_vertex>\n { vWP=(modelMatrix*vec4(position,1.)).xyz; vAO=aData.z; int bi=int(aData.x+.5); vPal=texelFetch(uPal,ivec2(bi,0),0); vMat=texelFetch(uPal,ivec2(bi,1),0).r; int di2=int(aData.y+.5); vFN=NRM[di2]; vN=unpackN(aNq,di2); vMode=int(mod(aData.w,16.)+.5); vTer=vMode==6?1.:0.; if(vMode==6) vMode=0; vCol=vPal.rgb; vGr=vPal.a>.5&&vPal.a<1.5||vPal.a>4.5&&vPal.a<5.5&&vPal.g>vPal.r*1.05&&vPal.g>vPal.b*1.6?1.:0.; int ci=gl_VertexID&3; vUv2=vec2(ci==1||ci==2?1.:0.,ci>1?1.:0.); vSeed=float((gl_VertexID>>2)&1023)*.37;\n#ifdef TOPPLE\n vReal=vWP; vWP=(uHome*vec4(position,1.)).xyz;\n#endif\n }';
-const FRAG_HEAD = 'uniform vec3 uSky;\n#ifdef TOPPLE\nvarying vec3 vReal; uniform mat4 uTurn;\n#define RP vReal\n#else\n#define RP vWP\n#endif\n' + WORLD_U + FAST + CLOUDS + CUT + 'varying vec3 vWP; varying float vAO; flat varying vec4 vPal; flat varying vec3 vFN; varying vec3 vN; varying vec2 vUv2; flat varying int vMode; flat varying float vMat; flat varying float vSeed; flat varying float vTer; varying vec3 vCol; varying float vGr; vec4 gCard=vec4(0.);\n';
+// The building that stands open: walls (x0, z0, x1, z1), then the height it is cut at, the lower cut for near walls, and which walls are near.
+const OPENED = /* glsl */`uniform vec4 uOpenA,uOpenC; uniform vec2 uOpenD;
+bool opened(vec3 q){ if(uOpenA.z<=uOpenA.x) return false; if(q.x<uOpenA.x-1.35||q.x>uOpenA.z+1.35||q.z<uOpenA.y-1.35||q.z>uOpenA.w+1.35) return false; if(uOpenD.x>0.&&q.y>uOpenD.y&&q.x>uOpenA.x+uOpenD.x&&q.x<uOpenA.z-uOpenD.x&&q.z>uOpenA.y+uOpenD.x&&q.z<uOpenA.w-uOpenD.x) return true; bool n=(uOpenC.z>.5&&q.x>uOpenA.z-1.3)||(uOpenC.z<-.5&&q.x<uOpenA.x+1.3)||(uOpenC.w>.5&&q.z>uOpenA.w-1.3)||(uOpenC.w<-.5&&q.z<uOpenA.y+1.3); return q.y>(n?uOpenC.y:uOpenC.x); }
+`;
+const FRAG_HEAD = 'uniform vec3 uSky;\n#ifdef TOPPLE\nvarying vec3 vReal; uniform mat4 uTurn;\n#define RP vReal\n#else\n#define RP vWP\n#endif\n' + WORLD_U + FAST + CLOUDS + CUT + OPENED + 'varying vec3 vWP; varying float vAO; flat varying vec4 vPal; flat varying vec3 vFN; varying vec3 vN; varying vec2 vUv2; flat varying int vMode; flat varying float vMat; flat varying float vSeed; flat varying float vTer; varying vec3 vCol; varying float vGr; vec4 gCard=vec4(0.);\n';
 const CLIP = /* glsl */`
-{ if(RP.y<uPlane) discard; if(distance(RP.xz,uCenter)>uRadius+(vMode>0?.6:0.)) discard;
+{ if(RP.y<uPlane) discard; if(opened(RP)) discard; if(uOpenA.z>uOpenA.x&&RP.y>uOpenC.y+.4){ vec2 o=clamp(RP.xz,uOpenA.xy,uOpenA.zw); if(distance(o,RP.xz)>1.3){ vec3 a=cameraPosition,b=vec3((uOpenA.x+uOpenA.z)*.5,uOpenC.y,(uOpenA.y+uOpenA.w)*.5),d=b-a; float L=length(d); d/=L; float t=dot(RP-a,d); if(t<L&&length(RP-a-d*t)<2.+5.6*t/L) discard; } } if(distance(RP.xz,uCenter)>uRadius+(vMode>0?.6:0.)) discard;
   #ifdef CUTOUT
   if(vMode==5){ if(vPal.a<2.5&&uSeason.w>.45||vPal.a>6.5&&uSeason.w>.45) discard; }
   else if(vMode>0){ gCard=cardAt(vMode,vUv2,vSeed); if(cutCard(vMode,gCard,length(fwidth(vUv2)),vPal.a,uSeason.w)) discard; }
@@ -155,7 +159,7 @@ export function depthMaterial(cut) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = 'attribute vec4 aData; uniform sampler2D uPal; varying vec3 vWP; varying vec2 vUv2; flat varying int vMode; flat varying float vSeed; flat varying float vKd;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP=(modelMatrix*vec4(position,1.)).xyz; vMode=int(mod(aData.w,16.)+.5); vKd=texelFetch(uPal,ivec2(int(aData.x+.5),0),0).a; int ci=gl_VertexID&3; vUv2=vec2(ci==1||ci==2?1.:0.,ci>1?1.:0.); vSeed=float((gl_VertexID>>2)&1023)*.37;');
-    s.fragmentShader = 'varying vec3 vWP; varying vec2 vUv2; flat varying int vMode; flat varying float vSeed; flat varying float vKd; uniform vec2 uCenter; uniform float uRadius; uniform vec4 uSeason;\n' + 'precision highp int;\n' + CUT + s.fragmentShader.replace('void main() {', `void main() { if(distance(vWP.xz,uCenter)>uRadius) discard;
+    s.fragmentShader = 'varying vec3 vWP; varying vec2 vUv2; flat varying int vMode; flat varying float vSeed; flat varying float vKd; uniform vec2 uCenter; uniform float uRadius; uniform vec4 uSeason;\n' + 'precision highp int;\n' + CUT + OPENED + s.fragmentShader.replace('void main() {', `void main() { if(distance(vWP.xz,uCenter)>uRadius||opened(vWP)) discard;
       #ifdef CUTOUT
       if(vMode==5){ if((vKd<2.5||vKd>6.5)&&uSeason.w>.45) discard; } else if(vMode>0){ if(cutCard(vMode,cardAt(vMode,vUv2,vSeed),.006,vKd,uSeason.w)) discard; }
       #endif

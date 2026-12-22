@@ -341,7 +341,7 @@ export class Village {
     if (p.cheer > 0) p.cheer -= dt;
     const danger = G.danger(this), feast = G.feast && !danger && this.food > this.pop * 2, night = feast ? false : hour > 20.6 || hour < 5.6 + (p.id % 5) * 0.18, soaked = air.rain > 0.42 && !feast && (this.isChild(p) || this.ageOf(p) > 60), seek = night || danger || (soaked && !!p.home);
     if (p.hidden) { if (!seek && !this.building(p.home)?.fire) { p.hidden = false; p.task = null; } else return; }
-    p.moving = false; p.act = null;
+    p.moving = false; p.act = null; p.in = 0;
     if (p.path) {
       const sp = 4.6 * this.fx.speed ** 0.5 * (danger || this.fires ? 1.5 : 1) * (this.isChild(p) ? 1.05 : 1) * (1 - air.cold * 0.3) * (1 - air.snow * 0.08 - air.wet * 0.05) * dt;
       p.moving = true; let left = sp; // far villages take longer steps, so one step may pass several corners
@@ -357,7 +357,7 @@ export class Village {
       if (Math.hypot(p.x - this.x, p.z - this.z) > 7 && !p.near) { p.near = this.go(p, this.x + (p.id % 5) - 2, this.z + 3, 2); } p.act = 'rest'; return;
     }
     p.homing = false; p.near = false;
-    if (p.wait > 0) { p.wait -= dt; p.act = p.task?.act ?? null; if (p.task?.face) p.dir = Math.atan2(p.task.face[0] + 0.5 - p.x, p.task.face[1] + 0.5 - p.z); if (p.task?.k === 'build') this.doBuild(p, dt); if (p.wait <= 0) this.finish(p); return; }
+    if (p.wait > 0) { p.wait -= dt; p.act = p.task?.act ?? null; if (p.task?.in) { const b = this.building(p.task.in); if (b?.done && !b.fire) p.in = b.id; } if (p.task?.face) p.dir = Math.atan2(p.task.face[0] + 0.5 - p.x, p.task.face[1] + 0.5 - p.z); if (p.task?.k === 'build') this.doBuild(p, dt); if (p.wait <= 0) this.finish(p); return; }
     if (p.task) { this.arriveAt(p); return; }
     if (!this.choose(p, hour)) { p.wait = 1 + this.rng.next() * 2; p.task = { k: 'idle' }; }
   }
@@ -389,10 +389,14 @@ export class Village {
       const a = r.next() * 6.283, d = 2.5 + r.next() * (this.isChild(p) ? 9 : 3), x = Math.round(this.x + Math.cos(a) * d), z = Math.round(this.z + Math.sin(a) * d); p.thought = this.isChild(p) ? r.pick(['Catch me!', 'I found a beetle', 'When I grow up...']) : r.pick(['Good evening', 'Did you hear the news?', 'My feet hurt', ...LINES(this.game, this.land), ...LINES(this.game, this.land)]); if (p.chill) p.thought = 'We are out of firewood';
       if (W.occAt(x, z) !== BLOCKED && set({ k: 'chat', t: 2 + r.next() * 5, act: !kid && this.age < 3 && air.cold > 0.15 ? 'warm' : r.chance(0.3) ? 'cheer' : 'talk', face: [this.x, this.z] }, x, z, 0)) return true;
     }
+    // work and rest under a roof: a bite at home at noon, a turn at the bench, the counter or the watch room
+    const go = (b, t, thought, k = 'idle') => { if (!b?.done || b.fire || !this.plansOf(b).room) return false; const d = this.plansOf(b).door; if (!set({ k, t, act: 'think', in: b.id }, b.x + d[0], b.z + d[1], 1)) return false; p.thought = thought; return true; }, at = (role) => { const L = this.buildings.filter((b) => b.role === role && b.done && !b.fire); return L.length ? L[p.id % L.length] : null; };
+    if (this.age > 0 && hour > 11.8 && hour < 13.4 && r.chance(0.16) && go(this.building(p.home), 9 + r.next() * 6, r.pick(['Home for a bite', 'Something smells good', 'Put the pot on']))) return true;
+    if (!kid && r.chance(0.07) && go(at(['store', 'trade', 'craft', 'power'][p.id % 4]), 12 + r.next() * 8, ['Counting the stores', 'Who is next?', 'It only needs sanding', 'Keep the pressure up'][p.id % 4])) return true;
     switch (p.job) {
       case 'build': {
         const hurt = this.buildings.find((b) => b.hurt && !b.fire && b.done); if (hurt) { hurt.hurt = false; if (this.plan(hurt)) { hurt.done = false; hurt.repair = true; } }
-        const sites = this.buildings.filter((b) => !b.done && !b.fire); if (!sites.length) break; const b = sites[p.id % sites.length];
+        const sites = this.buildings.filter((b) => !b.done && !b.fire); if (!sites.length) { if (r.chance(0.35) && go(at('craft'), 12 + r.next() * 6, 'Better tools make better walls')) return true; break; } const b = sites[p.id % sites.length];
         for (let i = 0; i < 6; i++) { const side = r.int(0, 3), x = side === 0 ? b.x - 1 : side === 1 ? b.x + b.w : b.x + r.int(0, b.w - 1), z = side === 2 ? b.z - 1 : side === 3 ? b.z + b.d : b.z + r.int(0, b.d - 1); if (W.occAt(x, z) === BLOCKED) continue; if (set({ k: 'build', t: 7, act: 'hammer', b: b.id, face: [b.x + (b.w >> 1), b.z + (b.d >> 1)] }, x, z, 1)) { p.thought = b.repair ? 'We rebuild' : `Building the ${ROLES[b.role].label[b.age].toLowerCase()}`; return true; } } break;
       }
       case 'wood': {
@@ -401,10 +405,11 @@ export class Village {
       }
       case 'stone': { const c = this.pitCell(); if (c && set({ k: 'dig', t: 5 / Math.sqrt(this.fx.stone), act: 'dig', cell: c, face: c }, c[0], c[1], 1)) { p.thought = 'Solid stone down here'; return true; } break; }
       case 'learn': {
+        const inn = at('learn'); if (inn && r.chance(0.75) && go(inn, 11, this.study ? `What if... ${TECH[this.study.key]?.name.toLowerCase() ?? 'the stars'}?` : 'Quiet, please', 'learn')) { p.task.n = 1.9; return true; }
         const b = this.buildings.filter((q) => q.role === 'learn' && q.done); let x = this.x + r.int(-4, 4), z = this.z + r.int(-4, 4), n = 0; if (b.length) { const q = r.pick(b), d = this.plansOf(q).door; x = q.x + d[0] + r.int(-2, 2); z = q.z + d[1]; n = 1; }
         if (W.occAt(x, z) === BLOCKED) return false; p.thought = this.study ? `What if... ${TECH[this.study.key]?.name.toLowerCase() ?? 'the stars'}?` : 'Watching the stars'; return set({ k: 'learn', t: 5, act: 'think' }, x, z, n);
       }
-      case 'guard': { const a = r.next() * 6.283, d = 12 + r.next() * 20; p.thought = 'All quiet'; return set({ k: 'idle', t: 2 }, Math.round(this.x + Math.cos(a) * d), Math.round(this.z + Math.sin(a) * d), 2); }
+      case 'guard': { if (r.chance(0.3) && go(at('guard'), 10 + r.next() * 8, 'A minute out of the wind')) return true; const a = r.next() * 6.283, d = 12 + r.next() * 20; p.thought = 'All quiet'; return set({ k: 'idle', t: 2 }, Math.round(this.x + Math.cos(a) * d), Math.round(this.z + Math.sin(a) * d), 2); }
     }
     // food is everyone's fallback
     const farms = this.buildings.filter((b) => b.role === 'farm' && b.done && !b.fire && (YIELD[this.land][this.game.season] > 0.3 || b.age >= 7 || b.grow >= 1));
@@ -443,7 +448,7 @@ export class Village {
       case 'splash': G.emit({ t: 'splash', x: t.face[0], y: WL + 0.8, z: t.face[1] }); p.cheer = 2; break;
       case 'leaves': G.emit({ t: 'leaves', x: p.x, y: p.y, z: p.z }); break;
       case 'snowman': { let m = t.at; if (t.fresh) { m = { x: t.face[0], z: t.face[1], v: this.id, n: 0 }; G.snowmen.push(m); } m.n = Math.min(1, m.n + 0.34); if (m.n === 1) p.cheer = 4; break; }
-      case 'learn': this.learn(1.15 * this.fx.learn); break;
+      case 'learn': this.learn(1.15 * (t.n ?? 1) * this.fx.learn); break;
       case 'douse': if (t.fire) { t.fire.str -= 0.09 + this.resist('fire') * 0.16; G.emit({ t: 'splash', x: t.fire.x, y: t.fire.y + 2, z: t.fire.z }); } break;
     }
   }

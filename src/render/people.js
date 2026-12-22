@@ -27,7 +27,7 @@ export const TEAM = many(0x3f6fb0, 0xb8433a, 0x3f8f5a, 0xc9963a, 0x7a4f9a, 0x2f8
 const BRONZE = K(0xb8803a), STEELC = K(0xa9b2bc), MAIL = K(0x7f8790), KHAKI = K(0x7d7650), OLIVE = K(0x5b6347), SUIT = K(0xe6edf2), GLOWC = K(0x7ff4ff), GOLDC = K(0xf0c040), IRIS = many(0x4a3322, 0x2f4a6a, 0x4a6a3a, 0x6a4a28, 0x33241a), LASH = K(0x1d1714);
 export function drawPerson(kit, R, C, G, p, x, y, z, o, S, dt, time) {
   const e0 = o.era;
-  const t = time + p.phase, act = o.act, kid = o.kid, s = (kid ? 0.48 + 0.34 * clamp(o.age / 11, 0, 1) : p.sex === 'f' ? 0.95 : 1) * (0.96 + (p.id % 5) * 0.018), w = (S.w = (S.w ?? 0) + ((o.moving ? 1 : 0) - (S.w ?? 0)) * Math.min(1, dt * 9)), v = S.v ?? 0, run = clamp((v / s - 5.5) / 5, 0, 1), old = o.age > 62 ? 1 : 0;
+  const t = time + p.phase, act = o.act, kid = o.kid, s = (kid ? 0.48 + 0.34 * clamp(o.age / 11, 0, 1) : p.sex === 'f' ? 0.95 : 1) * (0.96 + (p.id % 5) * 0.018) * (o.scale ?? 1), w = (S.w = (S.w ?? 0) + ((o.moving ? 1 : 0) - (S.w ?? 0)) * Math.min(1, dt * 9)), v = S.v ?? 0, run = clamp((v / s - 5.5) / 5, 0, 1), old = o.age > 62 ? 1 : 0;
   S.ph = (S.ph ?? p.phase) + Math.min(17, v / s / (1.75 + run * 1.1) * 6.283) * dt; const f = S.ph, sn = Math.sin(f), cs = Math.cos(f), A = (0.46 + run * 0.32) * w * (1 - old * 0.3), i = 1 - w, breathe = Math.sin(t * 1.7) * 0.018;
   // walking and standing
   T.fill(0); T[0] = 0.05 * w + run * 0.18 + old * 0.12 + breathe; T[1] = -0.16 * sn * w; T[3] = -0.02 * w - T[0] * 0.6; T[4] = i * Math.sin(t * 0.43) * Math.sin(t * 0.17) * 0.7;
@@ -56,13 +56,22 @@ export function drawPerson(kit, R, C, G, p, x, y, z, o, S, dt, time) {
   else if (act === 'swing') { const b = blow(t, 0.85); rs(-0.6 - 2.0 * b, 0.25 * b, -0.3 - 1.1 * b); ls(-0.95, 0.1, -1.1); T[0] = 0.28 - 0.3 * b; T[1] = 0.6 * (b - 0.4); stance(0.4); }
   else if (act === 'bow') { const q = ((t / 2.2) % 1 + 1) % 1, d = q < 0.6 ? ease(q / 0.6) : q < 0.72 ? 1 : 0; ls(-1.5, 0.1, -0.05); rs(-1.45, 0.5 * d, -0.3 - 1.9 * d); T[1] = 0.55; T[4] = -0.5; stance(0.22); }
   else if (act === 'aim') { const kick = Math.max(0, 1 - (((t + p.id * 0.7) / 2.6) % 1) * 9); rs(-1.18 - 0.14 * kick, -0.18, -1.0); ls(-1.38 - 0.14 * kick, -0.3, -0.35); T[0] = 0.1 - 0.12 * kick; T[3] = 0.12; if (p.id % 3) stance(0.3); else { T[2] = 0.55; T[8] = -1.5; T[9] = 1.6; T[14] = 0.05; T[15] = 1.45; } }
+  else if (act === 'write') { const a = Math.sin(t * 7) * 0.04, b = Math.sin(t * 0.9) * 0.1; rs(-0.72 + a, -0.18 + b, -0.95 - a); ls(-0.6, -0.15, -1.1); T[0] = 0.24; T[3] = 0.28; T[4] = 0.12 * Math.sin(t * 0.6); }
+  else if (act === 'type') { const a = Math.sin(t * 13) * 0.05; rs(-0.72 + a, -0.12, -0.95); ls(-0.72 - a, -0.12, -0.95); T[0] = 0.12; T[3] = 0.08; T[4] = 0.15 * Math.sin(t * 0.5); }
+  else if (act === 'read') { rs(-0.75, -0.22, -1.25); ls(-0.75, -0.22, -1.25); T[0] = 0.06; T[3] = 0.32; T[4] = 0.1 * Math.sin(t * 0.8); }
+  else if (act === 'eat') { const c = Math.max(0, Math.sin(t * 1.6 + p.id)) ** 2; rs(-0.62 - 0.5 * c, -0.15, -1.05 - 1.05 * c); ls(-0.6, -0.1, -1.0); T[0] = 0.16; T[3] = 0.15 - 0.08 * c; T[4] = 0.35 * Math.sin(t * 0.5 + p.id); }
+  else if (act === 'cook') { const a = t * 3.4; rs(-1.0 + 0.12 * Math.sin(a), -0.12 + 0.14 * Math.cos(a), -0.72); ls(-0.72, 0.05, -0.8); T[0] = 0.16; T[3] = 0.24; }
+  else if (act === 'weave') { const a = Math.sin(t * 1.8); rs(-1.1, -0.2 + 0.3 * a, -0.7); ls(-1.1, -0.2 - 0.3 * a, -0.7); T[1] = 0.2 * a; T[0] = 0.12; T[3] = 0.1; }
+  else if (act === 'drive') { const a = o.steer ?? 0; rs(-1.02 - a * 0.25, -0.12, -0.45); ls(-1.02 + a * 0.25, -0.12, -0.45); T[0] = -0.05; }
+  else if (act === 'sit') { rs(-0.42, -0.05, -0.75); ls(-0.42, -0.05, -0.75); T[0] = -0.08; T[4] = 0.4 * Math.sin(t * 0.4 + p.id); }
+  if (o.seat) { T[2] = 1; if (o.seat > 0.4) { T[8] = T[14] = -1.5; T[9] = 1.5 + 0.08 * Math.sin(t * 0.7); T[15] = 1.42; } }
   const war = o.arm !== undefined; if (war && !act && !p.carry) { if (o.arm < 4 || o.arm === 8) rs(-0.62 + 0.05 * sn * w, 0.06, -0.95); else { rs(-0.42, -0.1, -1.35); ls(-0.62, -0.3, -1.1); } if (o.flag) { rs(-1.15, 0, -1.05); } }
   const dry = !war && o.wet > 0.14 && !kid && e0 > 0 && !tool && !p.carry && act !== 'dance' && act !== 'rest' && p.id % 4 !== 1; if (dry) rs(-1.05, -0.12, -1.35);
   if (act === 'cheer' || p.cheer > 0) { const a = Math.sin(t * 8.5); hop = Math.max(0, a) * 0.28; rs(-2.75 + 0.18 * a, 0.25, -0.3); ls(-2.7 - 0.18 * a, 0.25, -0.35); T[8] = T[14] = -0.45 * Math.max(0, -a); T[9] = T[15] = 0.9 * Math.max(0, -a); T[3] = -0.25; T[2] = 0; }
   const load = p.carry || o.carry; if (load) { rs(-0.72, -0.08, -1.0); ls(-0.72, -0.08, -1.0); T[0] = 0.02 - 0.06 * i; }
   const P = (S.pose ??= T.slice()), k = 1 - Math.exp(-dt * 17); for (let n = 0; n < N; n++) P[n] += (T[n] - P[n]) * k;
   // the hips ride on whichever foot is planted, which gives the step its natural rise and fall
-  const reach = (h, n) => TH * Math.cos(h) + SH * Math.cos(h + n), hip = FT + Math.max(reach(P[8], P[9]), reach(P[14], P[15])) * (1 - P[2]) + P[2] * 0.22;
+  const reach = (h, n) => TH * Math.cos(h) + SH * Math.cos(h + n), hip = FT + Math.max(reach(P[8], P[9]), reach(P[14], P[15])) * (1 - P[2]) + P[2] * (o.seat ?? 0.22);
   root(M.r, x, y + (hop + 0.0) * s, z, p.dir, s); if (o.down) joint(M.r, M.r, 0, 0.16, 0.6, -1.5 * Math.min(1, o.down * 2.2), 0, (p.id % 2 ? 1 : -1) * 0.25); joint(M.pel, M.r, 0, hip, 0, P[0] * 0.3 - P[2] * 0.12, 0.14 * sn * w, 0.045 * cs * w); joint(M.ab, M.pel, 0, 0.1, 0, P[0] * 0.4, P[1] * 0.5, -0.05 * cs * w); joint(M.ch, M.ab, 0, 0.22, 0, P[0] * 0.4, P[1] * 0.7, 0); joint(M.nk, M.ch, 0, 0.44, -0.01, -P[0] * 0.5, 0, 0); joint(M.hd, M.nk, 0, 0.1, 0.02, P[3], P[4] - P[1] * 0.8, 0);
   const fem = p.sex === 'f', wide = fem ? 0.232 : 0.28; joint(M.ual, M.ch, -wide, 0.31, 0, P[5], 0, -P[6]); joint(M.fal, M.ual, 0, -0.42, 0, P[7]); joint(M.hal, M.fal, 0, -0.38, 0, -0.1); joint(M.uar, M.ch, wide, 0.31, 0, P[11], 0, P[12]); joint(M.far, M.uar, 0, -0.42, 0, P[13]); joint(M.har, M.far, 0, -0.38, 0, -0.1);
   joint(M.tl, M.pel, -0.108, -0.02, 0, P[8], 0, -0.03); joint(M.sl, M.tl, 0, -TH, 0, P[9]); joint(M.fl, M.sl, 0, -SH, 0, clamp(-(P[8] + P[9]) * 0.85, -0.7, 0.6)); joint(M.tr, M.pel, 0.108, -0.02, 0, P[14], 0, 0.03); joint(M.sr, M.tr, 0, -TH, 0, P[15]); joint(M.fr, M.sr, 0, -SH, 0, clamp(-(P[14] + P[15]) * 0.85, -0.7, 0.6));
@@ -132,5 +141,6 @@ export function drawPerson(kit, R, C, G, p, x, y, z, o, S, dt, time) {
   if (o.cold && !D?.coat && !war && !o.lead && p.job !== 'guard' && p.id % 3) { hk('beret', trim, 1, 0.31); h(0, 0.3, 0, 0.33, 0.07, 0.4, shirt); if (kid) h(0, 0.44, 0, 0.11, 0.11, 0.11, WHITE); }
   if (act === 'kite') { const L = 9 + (p.id % 3) * 2, d = 1.57 + 0.25 * Math.sin(t * 0.8 + p.id), a = 0.75 + 0.1 * Math.sin(t * 1.7), kx = x + Math.sin(d) * Math.sin(a) * L, ky = y + 1.8 + Math.cos(a) * L, kz = z + Math.cos(d) * Math.sin(a) * L, kc = CLOTH[7][p.id % 4]; R.part(x, y + 1.8, z, d, 1, 0, 0, 0, a, L / 2, 0, 0.03, L, 0.03, WHITE); R.box(kx, ky, kz, 0.85, 1.05, 0.06, kc, d, -0.5); R.box(kx, ky, kz, 0.07, 1.1, 0.1, WHITE, d, -0.5); for (let n = 1; n < 6; n++) R.box(kx + Math.sin(t * 5 - n) * 0.16 + n * 0.12, ky - 0.4 - n * 0.33, kz + Math.cos(t * 4 - n) * 0.12, 0.2, 0.1, 0.05, n % 2 ? YEL : RED, t + n); }
   if (act === 'throw') { const q = (t / 1.3) % 1; if (q > 0.62) { const u = (q - 0.62) / 0.38; R.box(x + Math.sin(p.dir) * u * 6, y + 2 + Math.sin(u * 3.14) * 1.2 - u * 1.5, z + Math.cos(p.dir) * u * 6, 0.2, 0.2, 0.2, WHITE); } }
+  if (act === 'read') { joint(M.tool, M.ch, 0, 0.02, 0.44, -0.75); R.put(M.tool, -0.1, 0, 0, 0.2, 0.27, 0.025, WHITE); R.put(M.tool, 0.1, 0, 0, 0.2, 0.27, 0.025, WHITE); R.put(M.tool, 0, 0, -0.022, 0.42, 0.29, 0.02, CLOTH[4][p.id % 6]); } else if (act === 'cook') R.put(M.har, 0, -0.12, 0.08, 0.04, 0.05, 0.42, WOODC);
   if (act === 'think' && Math.sin(t * 1.5) > 0.2) G.box(x, y + 3.2 * s, z, 0.2, 0.2, 0.2, YEL, t, 0, 1.2);
 }

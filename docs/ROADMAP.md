@@ -1,5 +1,13 @@
 # Where things stand
 
+## New in 0.10.0
+
+- Look inside any home, store, workshop, school, shop, tower or power station: click it, or zoom right in. The roof and near walls lift away, and tall buildings can be seen floor by floor.
+- Every room is furnished for its age and its work, from a hearth and straw beds to kitchens, sofas, classrooms, steam engines, laboratories and robots.
+- People really use them. They sleep, cook, eat, read, weave, hammer, teach, study and type, and climb the stairs. By day some now work indoors or go home for a bite.
+- Cars, vans, buses and hover vehicles have see-through glass, seats, dashboards, steering wheels, drivers and passengers. Wagons have a driver on the box.
+- Cars pull up, the door swings open and the driver gets out. Bus doors slide and let someone off. Hover canopies lift. Traffic behind waits.
+
 ## New in 0.9.0
 
 - No more block look. The land is one smooth surface with real slopes, cliffs and shores, and the world ends in a clean round cut.

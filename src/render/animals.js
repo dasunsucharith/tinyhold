@@ -110,7 +110,7 @@ export class Wildlife {
       const gy = water ? WL + (s.move === 'fish' ? 0.42 : 0.72) + Math.sin(t * 1.5 + c.ph) * 0.05 : W.groundAt(Math.floor(c.x), Math.floor(c.z)) + 1; if (water || c.y === undefined) c.y += (gy - c.y) * Math.min(1, dt * 9);
       if (!water) { const e = s.l * 0.4 * c.size, fx = Math.sin(c.face ?? c.dir) * e, fz = Math.cos(c.face ?? c.dir) * e, hy = e > 0.4 ? (this.a.floor(c.x + fx, c.z + fz, c.y) + this.a.floor(c.x - fx, c.z - fz, c.y)) / 2 : this.a.floor(c.x, c.z, c.y); c.y = Math.abs(hy - (c.y ?? hy)) > 1 ? hy : c.y + (hy - c.y) * Math.min(1, dt * 10); } const mv = Math.hypot(c.x - (c.ox ?? c.x), c.z - (c.oz ?? c.z)) / Math.max(dt, 0.001); c.ox = c.x; c.oz = c.z; c.vel = (c.vel ?? 0) + (mv - (c.vel ?? 0)) * Math.min(1, dt * 7); c.wk = clamp(c.vel / s.sp * 1.3, 0, 1); c.gait = (c.gait ?? c.ph) + Math.min(16, c.vel / (Math.max(0.3, s.h) * 1.75 * c.size) * 6.283) * dt; c.hopP = (c.hopP ?? 0) + dt * (s.hop ? 7 : 11);
       let q = c.dir - (c.face ??= c.dir); q = Math.atan2(Math.sin(q), Math.cos(q)); c.face += q * Math.min(1, dt * 5);
-      if (!this.a.inside(c.x, c.z, 1 + s.l / 2)) continue; if (s.move === 'swim' && c.go) this.a.phys.wake(c.x, c.z); if (s.move === 'fish') this.fish(c, t); else this.draw(c, t, night && !water && !c.go);
+      if (!this.a.inside(c.x, c.z, 1 + s.l / 2) || this.a.rooms.over(c.x, c.z)) continue; if (s.move === 'swim' && c.go) this.a.phys.wake(c.x, c.z); if (s.move === 'fish') this.fish(c, t); else this.draw(c, t, night && !water && !c.go);
       if (view.dist < 135 && c.born === 1 && !G.seen.a[c.k] && Math.hypot(c.x - cx, c.z - cz) < 42) this.near = c.k;
     }
     for (const f of W.fallsNear(cx, cz, R + 10)) { // mist where the water lands
