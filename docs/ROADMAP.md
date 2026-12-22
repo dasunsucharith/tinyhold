@@ -11,7 +11,7 @@ Each stage ends with a version that can be downloaded and played from the Releas
 - Walking, working and talking animations made smoother and more varied.
 - More detail inside buildings and vehicles, age by age.
 
-**Stage 3: A living world (0.19)**
+**Stage 3: A living world (0.19), done**
 - Trains, boats and railway lines between towns.
 - Orders for every town under your flag.
 - Longer play: goals to choose from, and more to do in the Present Day and the Future.
@@ -29,6 +29,14 @@ Each stage ends with a version that can be downloaded and played from the Releas
 
 **Stage 6: Release (1.0)**
 - The finished game on the Releases page, then on the website and on Steam.
+
+## New in 0.19.0
+
+- **Railways:** towns that know railways and trade with each other lay track, with cuttings, banks, bridges and tunnels. Trains change with the age, from steam to electric to a train that floats. People wait on the platform, get in at the doors and sit inside.
+- **Boats:** towns by the water have a pier and fishing boats, and ships sail between towns where open water joins them.
+- **Lead every town under your flag:** switch between your towns from the panel below or the World panel, and give each one its own buildings, studies, work and armies. Order railways and ferries from the World panel.
+- **Goals:** choose one of nine to follow. A goal reached fills the stores and gives the town a day off.
+- **Great works for the last two ages:** bring back the wild, launch a satellite, build a home on the moon, and send the first starship. The rocket grows on its launch pad as goods arrive, and you can watch it leave.
 
 ## New in 0.18.1
 

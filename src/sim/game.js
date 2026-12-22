@@ -6,6 +6,8 @@ import { Village } from './village.js';
 import { Realm } from './realm.js';
 import { TECHS } from './ages.js';
 import { RULES } from './history.js';
+import { Lines } from './lines.js';
+import { Works } from './works.js';
 
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 export const DISASTERS = {
@@ -24,12 +26,17 @@ export class Game {
     this.time = this.DAY * 0.3; this.season = 0; this.seasonT = 0; this.events = []; this.fires = []; this.disasters = []; this.chronicle = [];
     this.weather = { rain: 0, wind: 0.15, cloud: 0.15, cold: 0, heat: 0, quake: 0, fog: 0, dust: 0, snow: 0, wet: 0, snowing: false }; this.sky = { kind: 'fair', left: this.DAY * 0.7, bow: 0 }; this.snowmen = []; this.feast = null; this.feasted = -1;
     this.trouble = 'calm'; this.seen = { a: {}, l: {} }; this.mindEvery = 45; this.askMind = null; this.villages = []; this.rng = new Rng((seed || 1) * 7 + 3); this.tick = 0; this.lockSeason = false;
-    this.realm = new Realm(this, load?.realm);
+    this.realm = new Realm(this, load?.realm); this.lines = new Lines(this, load?.lines); this.works = new Works(this, load?.works);
     if (load) this.restore(load); else this.settle(seed);
   }
   get day() { return this.time / this.DAY; }
   get hour() { return (this.day % 1) * 24; }
   get home() { return this.villages[0]; }
+  // The town the player is giving orders to. Any town under the same flag will do.
+  get seat() { const v = this.leading && this.villages[this.seatId]; return v && v.flag === this.home.flag ? v : this.home; }
+  ours(v) { return !!v && v.flag === this.home.flag; }
+  // In the towns that joined later the council goes on helping, until the player says otherwise.
+  lead(on = this.leading) { this.leading = !!on; for (const v of this.villages) { const own = this.leading && this.ours(v); if (own && !v.led) v.helper ??= v.id > 0 || v.age > 0; if (v.led && !own) v.staff = null; v.led = own; } }
   emit(e) { if (this.events.length < 600) this.events.push(e); }
   // Down comes a tree: the world forgets it, and whoever is watching sees which way it went.
   fell(t, dx = 0, dz = 0, wind = false) { if (!t.alive) return; this.emit({ t: 'fell', x: t.x, y: t.y, z: t.z, type: t.type, v: t.v, sap: t.sapling, dx, dz, wind }); this.world.fellTree(t); }
@@ -66,8 +73,8 @@ export class Game {
     this.time += dt; this.tick++;
     if (!this.lockSeason) { this.seasonT += dt; if (this.seasonT > this.DAY * this.SEASON_DAYS) { this.seasonT = 0; this.season = (this.season + 1) % 4; this.sky.left = Math.min(this.sky.left, 6); this.emit({ t: 'season', s: this.season }); } }
     this.stepWeather(dt); this.stepDisasters(dt); this.stepFires(dt);
-    for (const v of this.villages) if (v.id === 0) v.step(dt); else if ((this.tick + v.id) % 4 === 0) v.step(dt * 4);
-    this.realm.step(dt);
+    for (const v of this.villages) if (v.id === 0 || v === this.seat) v.step(dt); else if ((this.tick + v.id) % 4 === 0) v.step(dt * 4);
+    this.realm.step(dt); this.lines.step(dt); this.works.step(dt); if (this.leading && this.tick % 50 === 0) this.lead();
     if (this.tick % 20 === 0) { const v = this.home; const k = (this.tick / 20) % 81, cx = (v.x >> 5) + (k % 9 | 0) - 4, cz = (v.z >> 5) + Math.floor(k / 9) - 4; this.world.regrow(cx, cz, dt * 20 * 81, this.season === 3 ? 0.3 : 1);
       // the neighbours' woods grow back too: one patch at a time, village after village
       const n = this.villages.length - 1; if (n) { const q = this.tick / 20, o = this.villages[1 + q % n], j = Math.floor(q / n) % 25; this.world.regrow((o.x >> 5) + j % 5 - 2, (o.z >> 5) + Math.floor(j / 5) - 2, dt * 20 * 25 * n, this.season === 3 ? 0.3 : 1); } }
@@ -165,6 +172,6 @@ export class Game {
   }
   welcome() { const v = this.home; v.arrive(3); }
 
-  save() { const o = { world: this.world.save(), villages: this.villages.map((v) => v.save()), realm: this.realm.save() }; for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'seen']) o[k] = this[k]; return structuredClone(o); }
+  save() { const o = { world: this.world.save(), villages: this.villages.map((v) => v.save()), realm: this.realm.save(), lines: this.lines.save(), works: this.works.save() }; for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'seen']) o[k] = this[k]; return structuredClone(o); }
   restore(d) { for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'seen']) if (d[k] !== undefined) this[k] = d[k]; this.villages = d.villages.map((v) => Village.load(this, v)); const at = new Set(this.realm.bands.map((b) => b.id)); if (this.villages.length < PEOPLES) this.peoples(PEOPLES, Math.max(0, this.home.age - 1)); for (const v of this.villages) for (const p of v.people) if (p.band && !at.has(p.band)) { p.band = 0; p.hidden = false; } for (const v of this.villages) for (const b of v.buildings) if (b.fire) { b.fire = 0; b.hurt = true; } for (const v of this.villages) if (v.streets) chart(v); else modernise(v); }
 }

@@ -14,6 +14,8 @@ import { U, blockColor, actorMaterial, cloudMaterial } from './materials.js';
 import { hash2, clamp } from '../core/noise.js';
 import { Wildlife } from './animals.js';
 import { War } from './war.js';
+import { LineArt } from './lines.js';
+import { PadArt } from './works.js';
 import { Rooms } from './rooms.js';
 import { carCabin, busCabin, podCabin, CAR_STOP, BUS_STOP } from './cabins.js';
 import { Fx, SMOKE_K, FIRE_K, SPARK_K, DROP_K, ORB_K, SOLID_K } from './fx.js';
@@ -46,11 +48,11 @@ const W = K(0xffffff), INK = K(0x22252c), WOODC = K(0x7a5334), IRONC = K(0xb9c0c
 import { Traffic, SIZE, kind } from './traffic.js';
 export class Actors {
   constructor(scene, game) {
-    this.game = game; this.scene = scene; this.dist = 80; this.b = new Batch(scene, 9000, actorMaterial(), true, softBox(11, 3)); this.g = new Batch(scene, 3200, actorMaterial(true), false, softBox(2.4, 2)); const flesh = fleshMaterial(), paint = paintMaterial(), pane = paintMaterial(); Object.assign(pane, { transparent: true, opacity: 0.36, depthWrite: false }); this.c = new Batch(scene, 1200, flesh, true, chunk()); this.q = new Batch(scene, 5000, actorMaterial()); this.qg = new Batch(scene, 400, actorMaterial(true), false); this.r = new Batch(scene, 16000, flesh, true, softBox(2.7, 3)); this.k = new Batch(scene, 2500, flesh, true, cone(0.6)); this.l = new Batch(scene, 700, flesh, true, cone(1, 11)); this.kit = new Kit((geo, cap, k) => new Batch(scene, cap, /glass|canopy/.test(k) ? pane : /^(car|bus|hover|tyre|truck|fuse)/.test(k) ? paint : flesh, !/glass|canopy/.test(k), geo), SCULPT); this.phys = new Physics(this); this.feet = new Map();
+    this.game = game; this.scene = scene; this.dist = 80; this.b = new Batch(scene, 9000, actorMaterial(), true, softBox(11, 3)); this.g = new Batch(scene, 3200, actorMaterial(true), false, softBox(2.4, 2)); const flesh = fleshMaterial(), paint = paintMaterial(), pane = paintMaterial(); Object.assign(pane, { transparent: true, opacity: 0.36, depthWrite: false }); this.c = new Batch(scene, 1200, flesh, true, chunk()); this.q = new Batch(scene, 5000, actorMaterial()); this.qg = new Batch(scene, 400, actorMaterial(true), false); this.r = new Batch(scene, 16000, flesh, true, softBox(2.7, 3)); this.k = new Batch(scene, 2500, flesh, true, cone(0.6)); this.l = new Batch(scene, 700, flesh, true, cone(1, 11)); this.kit = new Kit((geo, cap, k) => new Batch(scene, cap, /glass|canopy/.test(k) ? pane : /^(car|bus|hover|tyre|truck|fuse|train|boat|rocket)/.test(k) ? paint : flesh, !/glass|canopy/.test(k), geo), SCULPT); this.phys = new Physics(this); this.feet = new Map();
     this.clouds = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 17, 64, 1), cloudMaterial()); this.clouds.frustumCulled = false; this.clouds.renderOrder = 5; scene.add(this.clouds);
     this.lamps = []; this.lights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffa040, 0, 34, 1.5); l.layers.enable(1); scene.add(l); return l; });
     this.fx = new Fx(scene); this.clouds.layers.set(2);
-    this.smooth = new WeakMap(); this.wasIn = new WeakMap(); this.doors = new Map(); this.parts = []; this.thin = 1; this.wild = new Wildlife(this); this.war = new War(this); this.rooms = new Rooms(this); this.cars = []; this.road = new Traffic(this); this.birds = Array.from({ length: 16 }, (_, i) => ({ a: i * 0.7, r: 22 + (i % 5) * 7, h: 50 + (i % 4) * 5, s: 0.18 + (i % 3) * 0.05 })); this.t = 0; this.shake = 0; this.flash = 0; this.bolts = [];
+    this.smooth = new WeakMap(); this.wasIn = new WeakMap(); this.doors = new Map(); this.parts = []; this.thin = 1; this.wild = new Wildlife(this); this.war = new War(this); this.rooms = new Rooms(this); this.cars = []; this.road = new Traffic(this); this.lines = new LineArt(this); this.pad = new PadArt(this); this.birds = Array.from({ length: 16 }, (_, i) => ({ a: i * 0.7, r: 22 + (i % 5) * 7, h: 50 + (i % 4) * 5, s: 0.18 + (i % 3) * 0.05 })); this.t = 0; this.shake = 0; this.flash = 0; this.bolts = [];
     this.weather(scene);
   }
   weather(scene) {
@@ -97,6 +99,7 @@ export class Actors {
     if (k === SPARK_K && c0.fire && n >= 12) this.puff(x, y, z, Math.ceil(n / 4), col, { g: 2.5, up: (o.up ?? 3) * 0.4, v: (o.v ?? 3) * 0.55, s: (o.s ?? 0.3) * 2.6, grow: 2.2, life: 0.55, glow: 1, mul: 1.5, spread: (o.spread ?? 1) * 1.2 }), this.puff(x, y + 1, z, 1, col, { k: ORB_K, g: 0, up: 0, v: 0, s: (o.s ?? 0.3) * 16, life: 0.28, mul: 1.6 });
   }
   events(list, sound, terrain) {
+    this.snd = sound;
     const F = this.phys; for (const e of list) {
       this.war.event(e, sound);
       if (e.x !== undefined && !this.inside(e.x, e.z, -20)) continue;
@@ -108,6 +111,7 @@ export class Actors {
         case 'fell': if (this.game.time > 3) F.fell(e, terrain, sound); break;
         case 'splash': F.splash(e.x + 0.5, e.z + 0.5, e.small ? 0.4 : 1.1); sound?.tick('splash'); break;
         case 'leaves': this.puff(e.x, e.y + 0.3, e.z, 14, LEAFC, { s: 0.2, up: 5, v: 4, g: -5.5, life: 1.4, spread: 1.6 }); break;
+        case 'depart': sound?.rail(e.kind === 'ships' ? (e.age > 4 ? 'horn' : 'bell') : e.age < 6 ? 'whistle' : 'chime', 0.8); break;
         case 'feast': sound?.chime(2); break;
         case 'rumble': this.flash = Math.max(this.flash, 0.45); if (Math.random() < 0.6) { const an = Math.random() * 6.283, d = U.uRadius.value * (0.45 + Math.random() * 0.45), x = U.uCenter.value.x + Math.cos(an) * d, z = U.uCenter.value.y + Math.sin(an) * d; this.bolts.push({ x, y: this.game.world.topAt(Math.floor(x), Math.floor(z)) + 1, z, t: 0 }); } /* for show: it harms nothing */ sound?.thunder(0.35); break;
         case 'soul': this.puff(e.x, e.y + 1, e.z, 8, WARM, { g: 1, up: 2, s: 0.18, life: 2.4, glow: 1, v: 0.6 }); break;
@@ -153,7 +157,7 @@ export class Actors {
     }
     this.air(dt, cx, cz, R, w, night, view);
     for (const f of G.fires) if (this.inside(f.x, f.z)) { const n = f.b ? 5 : 2; if (Math.random() < dt * 34) this.puff(f.x + 0.5, f.y + 1 + Math.random() * 5, f.z + 0.5, n, FIRE, { g: 5, up: 3.5, v: 1.2, wx: w.wind * 4, spread: f.b ? 7 : 3.5, s: 0.65, life: 0.7, glow: 1, mul: 1.7 }); if (Math.random() < dt * 9) this.puff(f.x + 0.5, f.y + 8, f.z + 0.5, 1, [INK, SMOKE[2]], { g: 1, up: 3, v: 1, wx: 1 + w.wind * 6, s: 1, grow: 1.1, life: 7, spread: 4, hot: 1 }); if (Math.random() < dt * 22) this.puff(f.x + 0.5, f.y + 3, f.z + 0.5, 1, FIRE, { k: SPARK_K, glow: 1, g: 1.2, up: 4, v: 2.4, wx: w.wind * 5, spread: 4, s: 0.2, life: 2.2, mul: 1.6 }); this.fx.put(4, f.x + 0.5, f.y + 4, f.z + 0.5, 11 + Math.sin(t * 13 + f.x) * 0.8, FIRE[1], 0.2 + night * 0.3, 0, 0, 0.6); this.lamp(f.x + 0.5, f.y + 5, f.z + 0.5, FIRE[1], (30 + night * 80) * (1 + Math.sin(t * 13 + f.x) * 0.12)); }
-    this.war.update(dt, sp, cx, cz, R, view); this.swing(dt); this.wild.update(dt * Math.min(sp, 2), cx, cz, R, view); this.traffic(dt * Math.min(sp, 2.5), view); this.rooms.update(dt, view); this.sky(dt, cx, cz, R, w, night, view);
+    this.war.update(dt, sp, cx, cz, R, view); this.swing(dt); this.wild.update(dt * Math.min(sp, 2), cx, cz, R, view); this.traffic(dt * Math.min(sp, 2.5), view); this.rooms.update(dt, view); this.lines.update(dt, cx, cz, R, view); this.pad.update(dt * Math.min(sp, 2), cx, cz, R, view); this.sky(dt, cx, cz, R, w, night, view);
     for (const d of G.disasters) {
       if (d.type === 'hurricane') { const gy = G.world.groundAt(Math.round(d.px), Math.round(d.pz)); for (let i = 0; i < 330; i++) { const h = (i / 330) ** 0.8, y = gy + h * 44, r = 1.6 + h * h * 15 + Math.sin(i * 7.3) * 1.2, a = i * 2.399 + t * (9 - h * 4.5), ox = Math.sin(t * 1.3 + h * 4) * h * 4; const X = d.px + ox + Math.cos(a) * r, Z = d.pz + Math.sin(a) * r; if (this.inside(X, Z)) b.box(X, y, Z, 0.5 + h * 1.3, 0.4 + h, 0.5 + h * 1.3, SMOKE[i % 3], a, 0, 0.55 + h * 0.4); } if (Math.random() < dt * 30) this.puff(d.px, gy + 1, d.pz, 3, [blockColor[B.DIRT], blockColor[B.LEAF]], { v: 18, up: 9, s: 0.45, spread: 7 }); }
       if (d.type === 'meteor' && d.t < 3) { const q = 1 - d.t / 3, y = G.world.groundAt(Math.round(d.x), Math.round(d.z)), X = d.x + q * 70, Y = y + q * 110, Z = d.z - q * 40; g.box(X, Y, Z, 3, 3, 3, FIRE[1], t * 5, t * 4, 2); b.box(X, Y, Z, 3.2, 2, 3.2, INK, t * 5, t * 4); this.puff(X, Y, Z, 4, FIRE, { g: 0, up: 1, v: 2, s: 1.3, life: 0.9, glow: 1, mul: 1.7 }); }

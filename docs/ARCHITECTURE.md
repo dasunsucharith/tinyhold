@@ -72,3 +72,9 @@ The simulation, saves and building plans still use whole blocks. Only drawing hi
 The `low` setting skips stage 2 and all depth reads (`U.uDeep` is 0). Anything new and see-through must go on layer 1.
 
 `render/fx.js` holds every particle as one batch of camera-facing cards. Call `actors.puff()`; the look follows from how it moves, or pass `k`. Call `actors.lamp()` each frame for firelight; only the three strongest are lit.
+
+## Lines, great works and several towns (0.19.0)
+
+- `sim/lines.js` surveys, lays and runs railways and ships. A survey reads the shape of the land without generating chunks, bends the route like a steel ruler held at both stations, and keeps every slope under 0.16. `render/lines.js` draws them.
+- `sim/works.js` holds the great works and the chosen goal; `render/works.js` draws the launch pad and the launch.
+- `game.home` is always the first village. `game.seat` is the town the player gives orders to: any village with the same flag. `game.lead()` marks all of them as led. Wars belong to `home`; `realm.cause()` lets an army from a sister town fight them.

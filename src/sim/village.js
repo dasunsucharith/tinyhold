@@ -87,7 +87,7 @@ export class Village {
   effects() {
     const fx = { food: 1, wood: 1, stone: 1, build: 1, learn: 1, health: 1, speed: 1, resist: {} };
     for (const k of this.techs) for (const [e, v] of Object.entries(TECH[k].fx)) if (e === 'resist') for (const [d, r] of Object.entries(v)) fx.resist[d] = 1 - (1 - (fx.resist[d] || 0)) * (1 - r); else fx[e] *= v;
-    fx.build *= 1 + this.count('craft', true) * 0.15; fx.learn *= 1 + this.count('learn', true) * 0.25; fx.food *= 1 + this.beyond * 0.02;
+    fx.build *= 1 + this.count('craft', true) * 0.15; fx.learn *= 1 + this.count('learn', true) * 0.25; fx.food *= 1 + this.beyond * 0.02; if (this.id === 0) fx.learn *= 1 + 0.15 * (this.game?.works?.done.length ?? 0);
     fx.health *= 1 + this.count('park', true) * 0.1 + this.count('green', true) * 0.15; if (this.count('power', true)) fx.build *= 1.2;
     if (this.count('guard', true)) fx.resist.fire = 1 - (1 - (fx.resist.fire || 0)) * 0.7;
     for (const m of [GOVS[this.gov]?.fx, TEMPERS[this.temper]?.law.fx]) for (const k in m) fx[k] *= m[k]; if (this.unrest > 60) fx.build *= 0.85; fx.build *= 1 + this.lag * 0.35; fx.wood *= 1 + this.lag * 0.2; // friends send builders and tools
