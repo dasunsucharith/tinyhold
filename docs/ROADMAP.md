@@ -1,5 +1,39 @@
 # Where things stand
 
+## Stages to 1.0
+
+Each stage ends with a version that can be downloaded and played from the Releases page. Order and content can change along the way.
+
+**Stage 1: Play and lead (0.17)**
+- Travellers, traders and messengers can be played too.
+- Farming, fishing, digging and fighting fires in third person played through and corrected.
+- Battles balanced: how strong your own soldier is, army sizes, terms after a war.
+- A short, gentle guide for new players in each way of playing.
+
+**Stage 2: A world to look at for hours (0.18)**
+- Another pass over water, clouds, smoke, weather and light.
+- Walking, working and talking animations made smoother and more varied.
+- More detail inside buildings and vehicles, age by age.
+
+**Stage 3: A living world (0.19)**
+- Trains, boats and railway lines between towns.
+- Orders for every town under your flag.
+- Longer play: goals to choose from, and more to do in the Present Day and the Future.
+
+**Stage 4: Sound and music (0.20)**
+- Original music in place of, or next to, the composed music.
+- Fuller sounds for people, work, animals and weather.
+
+**Stage 5: Ready for everyone (0.21 to 0.29)**
+- Several save slots.
+- Speed measured on weaker computers, with settings that suit them.
+- Larger text, other key bindings, controller support.
+- Long full runs from the Stone Age to the Future without trouble, and fixes from people who try it.
+- Game icon, final name checked, signed installer.
+
+**Stage 6: Release (1.0)**
+- The finished game on the Releases page, then on the website and on Steam.
+
 ## New in 0.16.0
 
 - **Everyone can be played** in third person: children, rulers, soldiers, and the people of every other town. Works in the god game as well.
@@ -117,16 +151,8 @@ Endless world, nine ages, 34 inventions, nine wonders, neighbour villages, famil
 
 ## Known limits
 - One save slot.
-- There are two neighbour villages, and they stop growing at 46 people.
 - Armies cross rivers on rafts; there are no sea battles.
-- Only the first village takes orders. Other towns under your flag still run themselves.
-- Walking mode has no hunger, health or enemies.
-- The city holds up to 150 people.
+- Away from the third person view, only the first village takes orders. Other towns under your flag still run themselves.
+- Traders and messengers on the road cannot be played yet.
 - The OpenRouter mind has not been tried with a real key yet.
-
-## Next ideas
-1. More villages that found new towns of their own.
-2. Goals and danger in walking mode.
-3. Trains, boats and a railway line between villages.
-4. Compare minds: run the same seed with two models and show the difference.
-5. Steam features: achievements, cloud saves.
+- The installer is not signed, so Windows shows an "unknown publisher" warning.

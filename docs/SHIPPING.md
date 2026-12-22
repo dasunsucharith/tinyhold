@@ -1,5 +1,9 @@
 # Getting it to players
 
+## GitHub releases
+1. Raise the version in `package.json`, commit, push, and run `npm run dist`.
+2. `gh release create v<version>` with the installer, the portable exe and `public/licenses.txt`. Mark versions before 1.0 with `--prerelease`.
+
 ## Your website
 `npm run dist` creates an installer and a portable exe in `release/`. Upload either one. `npm run build` creates `dist/`, a browser version that any static web host can serve.
 Windows shows an "unknown publisher" warning until the exe is signed with a code-signing certificate.
@@ -13,4 +17,4 @@ Windows shows an "unknown publisher" warning until the exe is signed with a code
 ## Before a public release
 - Check that the name is free on Steam and as a trademark. "Tinyhold" is a working title and has not been checked.
 - Add an icon (`build/icon.ico`).
-- Include licences: three.js (MIT), Electron (MIT), Alegreya and Alegreya Sans (SIL Open Font License).
+- Licences of three.js, Electron and the fonts are in `public/licenses.txt`, which every build includes. Update it when a dependency is added.

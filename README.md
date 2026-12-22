@@ -14,7 +14,11 @@ Villages choose leaders, trade, quarrel, make peace and sometimes go to war, wit
 
 Nine ages: Stone, Bronze, Classical, Medieval, Renaissance, Industrial, Electric, Present Day, Future. A full run takes roughly two hours at 1x speed.
 
-## Run it
+## Download
+
+Windows versions are on the [Releases page](https://github.com/dasunsucharith/tinyhold/releases). The game is still being made: versions before 1.0 are early versions. The stages up to 1.0 are in [docs/ROADMAP.md](docs/ROADMAP.md). Windows may warn about an unknown publisher, because the installer is not signed yet.
+
+## Run it from the code
 
     npm install
     npm run dev        # in a browser at http://localhost:5199
