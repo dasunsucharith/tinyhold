@@ -3,7 +3,7 @@
 A living diorama made of very tiny pieces. Six people stop beside a river in the Stone Age. Left alone, they build, learn, marry, argue with the weather and slowly turn a campfire into a city of the future.
 
 - **Play as the god**: shape the land, send gifts, change the seasons, unleash storms, or guide what the village works on.
-- **Lead your people**: the strategy game. Place buildings, choose research, share out work, send people where you want them, raise armies and go to war. Press T to look straight down, or V to play as any one of your people in third person.
+- **Lead your people**: the strategy game. Place buildings, choose research, share out work, send people where you want them, raise armies and go to war. Press T to look straight down, or V to play as any person in the world in third person: villagers, children, soldiers in battle, and people of other towns.
 - **Just watch**: the camera follows the story by itself.
 
 Choose a homeland first: river meadows, snowy pines, desert oasis, golden savanna, rainforest or bamboo hills. Each has its own houses, clothes and animals.

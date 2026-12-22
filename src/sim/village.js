@@ -305,7 +305,7 @@ export class Village {
     if (d.say && d.say !== this.lastSay) { this.lastSay = d.say; if (fromMind) this.log(`Council: "${d.say}"`); }
   }
   allocate() {
-    const sent = (p) => this.led && p.order?.job; for (const p of this.people) if (sent(p) && !p.band) p.job = p.order.job; const grown = this.people.filter((p) => !this.isChild(p) && !p.band && !sent(p)), n = grown.length, f = this.decree ?? this.focus, days = this.food / Math.max(1, this.pop), sites = this.buildings.filter((b) => !b.done || b.hurt).length;
+    const sent = (p) => (this.led || p.order?.you) && p.order?.job; for (const p of this.people) if (sent(p) && !p.band) p.job = p.order.job; const grown = this.people.filter((p) => !this.isChild(p) && !p.band && !sent(p)), n = grown.length, f = this.decree ?? this.focus, days = this.food / Math.max(1, this.pop), sites = this.buildings.filter((b) => !b.done || b.hurt).length;
     const w = { build: sites ? 0.24 + Math.min(0.2, sites * 0.04) : 0.05, food: days < 3 ? 0.55 : days < 8 ? 0.32 : days < 16 ? 0.18 : days < 30 ? 0.08 : 0.02, wood: this.wood < 30 + this.age * 25 ? 0.24 : this.wood > 260 + this.age * 90 ? 0.04 : 0.14, stone: this.stone < 20 + this.age * 25 ? 0.2 : this.stone > 260 + this.age * 90 ? 0.03 : 0.11, learn: 0.17 + this.count('learn', true) * 0.03, guard: this.count('guard', true) ? 0.03 : 0 };
     const yr = WORK(this.land, this.game.season); for (const k in yr) if (days > 3 || yr[k] > 1) w[k] *= yr[k]; if (this.wood < this.pop * 1.5 && HEARTH(this.land, 3, this.age)) w.wood *= 1.8;
     if (f !== 'balanced' && w[f] !== undefined) w[f] *= 2;
@@ -400,7 +400,7 @@ export class Village {
     const r = this.rng, W = this.w, set = (t, x, z, near) => { if (!this.go(p, x, z, near)) return false; p.task = t; return true; };
     if (p.carry) { const s = this.buildings.find((b) => b.role === 'store' && b.done); let x = this.x, z = this.z, n = 4; if (s) { const d = this.plansOf(s).door; x = s.x + d[0]; z = s.z + d[1]; n = 1; } p.thought = `Carrying ${p.carry.k} home`; if (set({ k: 'drop', t: 0.6 }, x, z, n)) return true; this.drop(p); }
     if (this.game.fires.length && !this.isChild(p)) { const f = this.game.fires.find((q) => q.v === this.id); if (f && set({ k: 'douse', t: 1.2, act: 'pour', fire: f, face: [f.x, f.z] }, f.x, f.z, f.b ? 6 : 3)) { p.thought = 'Water! Bring water!'; return true; } }
-    const G = this.game, air = G.weather, kid = this.isChild(p), duty = this.led && !kid && p.order && (hour < 19.5 || p.order.k === 'follow'); if (duty && obey(this, p, set)) return true;
+    const G = this.game, air = G.weather, kid = this.isChild(p), duty = p.order && (this.led || p.order.you) && !kid && (hour < 19.5 || p.order.k === 'follow'); if (duty && obey(this, p, set)) return true;
     if (!duty || !p.order) {
     if (G.feast && this.food > this.pop * 2 && p.id % 6) { // everyone gathers in a ring
       const n = p.id * 2.4, d = 4 + (p.id % 4) * 1.7, x = Math.round(this.x + Math.cos(n) * d), z = Math.round(this.z + Math.sin(n) * d); p.thought = r.pick([`Happy ${G.feast.name}!`, 'Dance with me', 'Eat, eat!', 'Sing it again']);

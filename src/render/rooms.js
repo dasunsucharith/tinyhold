@@ -130,7 +130,7 @@ export class Rooms {
   floor(f) { const n = this.now; if (n) n.f = clamp(f, 0, n.R.floors - 1); }
   // Height of the floor on show, for the camera.
   get y() { const n = this.now; return n && !n.shut ? n.b.y + 1 + n.R.y0 + n.fy * n.R.fh : null; }
-  inside() { const { v, b } = this.now; return v.people.filter((p) => (p.hidden ? p.home === b.id : p.in === b.id)); }
+  inside() { const { v, b } = this.now; return v.people.filter((p) => !p.band && (p.hidden ? p.home === b.id : p.in === b.id)); }
   lay(f) { const { R, b, era } = this.now, h = this.h; h.f = f; h.seed = b.seed ?? 1; if (R.round) return hut(h, R, era); (PLAN[b.role] ?? store)(h, { a: R.x0 + 1, b: R.z0 + 1, c: R.x1, d: R.z1, f, n: R.floors, seed: h.seed % 97, flue: R.flue }, era); }
   // Give everyone indoors something to do, and walk them to it, by the stairs if need be.
   settle(S, dt) {

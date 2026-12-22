@@ -70,7 +70,7 @@ const CLIP = /* glsl */`
   if(vMode==5){ if(vPal.a<2.5&&uSeason.w>.45||vPal.a>6.5&&uSeason.w>.45) discard; }
   else if(vMode>0){ gCard=cardAt(vMode,vUv2,vSeed); if(cutCard(vMode,gCard,length(fwidth(vUv2)),vPal.a,uSeason.w)) discard; }
   #endif
-  if((uCut.w>1.5?vMode>0:uCut.w>.5)&&RP.y>uCut.y+1.2){ vec3 a=cameraPosition,b=uCut.xyz+vec3(0,1.5,0),d=b-a; float L=length(d); d/=L; float t=dot(RP-a,d); if(t<L-1.){ float r=length(RP-a-d*t); if(uCut.w>1.5?r<4.:r<5.5&&h21(gl_FragCoord.xy)>smoothstep(2.6,5.5,r)) discard; } } }
+  if((uCut.w>2.5?vMode>0||vTer<.5:uCut.w>1.5?vMode>0:uCut.w>.5)&&RP.y>uCut.y+1.2){ vec3 a=cameraPosition,b=uCut.xyz+vec3(0,1.5,0),d=b-a; float L=length(d); d/=L; float t=dot(RP-a,d); if(t<L-1.){ float r=length(RP-a-d*t); if(uCut.w>1.5?r<(vMode>0?4.:1.7):r<5.5&&h21(gl_FragCoord.xy)>smoothstep(2.6,5.5,r)) discard; } } }
 `;
 // Which way a material runs across a face.
 const SURFACE = /* glsl */`

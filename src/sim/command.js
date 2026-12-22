@@ -59,8 +59,8 @@ export function orderAt(v, x, z) {
   for (const t of W.treesNear(x, z, 3)) if (t.alive && !t.sapling) return { k: 'wood', job: 'wood', x, z, say: 'Cutting trees here' };
   return { k: 'go', x, z, say: 'Going there' };
 }
-export function give(v, ids, o) {
-  const W = v.w; let n = 0, k = 0; for (const p of v.people) { if (!ids.includes(p.id) || v.isChild(p) || p.band) continue; const q = { k: o.k, job: o.job, b: o.b, x: o.x, z: o.z, w: o.w };
+export function give(v, ids, o, you = false) {
+  const W = v.w; let n = 0, k = 0; for (const p of v.people) { if (!ids.includes(p.id) || v.isChild(p) || p.band || p.hand) continue; const q = { k: o.k, job: o.job, b: o.b, x: o.x, z: o.z, w: o.w, you };
     if (o.k === 'go' || o.k === 'fish') for (; k < 90; k++) { const a = k * 2.4, d = Math.sqrt(k) * 1.25, x = Math.round(o.x + Math.cos(a) * d), z = Math.round(o.z + Math.sin(a) * d); if (W.occAt(x, z) === BLOCKED || W.isWater(x, z)) continue; q.x = x; q.z = z; k++; break; }
     p.order = q; if (o.job) p.job = o.job; p.path = p.task = null; p.wait = 0; p.homing = false; n++; } v.deadEnds?.clear(); return n;
 }
@@ -103,7 +103,7 @@ export function lay(G, q, x, z) {
   if (far > 110 && Math.hypot(b.x - x, b.z - z) < 80) { const e = edge(b, sx, sz), p = findPath(W, b.x, b.z, x, z, e[0], e[1], { near: 9, limit: 26000 }); if (p) last = p.reverse(); }
   const [ex, ez] = last ? last[0] : [x, z]; step(out, sx, sz, ex, ez); if (last) out.push(...last); return out;
 }
-const free = (q) => Object.assign(q, { to: q.from, state: 'camp', goal: null, foe: 0, hunt: 0, wait: 0, met: false, ready: false, fought: false, won: false, side: 0, path: [], pi: 0, moving: false });
+const free = (q) => Object.assign(q, { to: q.from, state: 'camp', goal: null, foe: 0, hunt: 0, wait: 0, tail: 0, met: false, ready: false, fought: false, won: false, side: 0, path: [], pi: 0, moving: false });
 export function camp(G, q) { const v = G.villages[q.from]; if (q.load) { let n = 0; for (const k in q.load) { v[k] += q.load[k]; n += q.load[k]; } q.load = null; if (n) v.log(`Wagons bring home ${Math.round(n)} worth of supplies.`); } q.battle = 0; free(q); }
 export function march(G, q, x, z) { if (q.battle) return 'They are fighting'; camp(G, q); q.path = lay(G, q, x, z); return ''; }
 export function strike(G, q, t) { if (q.battle) return 'They are fighting'; const v = G.villages[q.from]; if (!G.realm.of(v, t).war) return 'You are not at war'; const W = G.realm.of(v, t).war; if (W.ask || (W.by === v.id ? W.score : -W.score) >= 2) return 'They are beaten, and will ask for peace'; camp(G, q); q.path = lay(G, q, t.x + 5, t.z + 3); q.to = t.id; q.state = 'out'; v.log(`${q.n} soldiers march on ${t.name}.`, true); G.emit({ t: 'horn', x: q.x, y: 0, z: q.z }); return ''; }

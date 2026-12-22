@@ -67,6 +67,8 @@ export class Actors {
   }
   // How high the visible ground is here, for things standing on it.
   floor(x, z, y) { const s = surfaceY(this.game.world, x, z); return y !== undefined && Math.abs(s - y) > 1.6 ? y : s; }
+  // Where a person is drawn right now, soldier or not.
+  seen(v, p) { return (p.band ? this.war.ghost.get('s' + v.id + '-' + p.id) : this.smooth.get(p)) ?? p; }
   inside(x, z, m = 1) { return Math.hypot(x - U.uCenter.value.x, z - U.uCenter.value.y) < U.uRadius.value - m; }
   // Firelight that really falls on the ground, the walls and the faces around it: the three strongest near you.
   lamp(x, y, z, col, k, first = 0) { this.lamps.push([x, y, z, col, k, first]); }

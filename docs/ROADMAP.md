@@ -1,11 +1,18 @@
 # Where things stand
 
+## New in 0.16.0
+
+- **Everyone can be played** in third person: children, rulers, soldiers, and the people of every other town. Works in the god game as well.
+- **People** panel: everyone alive, town by town, with Play and Command.
+- **Orders on foot**: right-click a person, then choose their work or right-click where they should go. The same goes for people who follow you.
+- **Fight as a soldier**: move freely, strike or shoot, have the army follow you, send it off, charge, hold or fall back.
+- Trees between the camera and the person being played are cut out of the view.
+
 ## New in 0.15.0
 
 - **Top view** (T): look straight down on the village, in the strategy game and in the god game.
 - **Third person** (V): play as any one of your people. Walk and run, cut trees, dig, farm, fish, build, put out fires, study, talk, and go into buildings. Tab moves to the next person.
 - **Come with me** (F): up to six people nearby follow, and help with whatever you build or cut.
-- Soldiers cannot be played in third person yet; armies are still led from above.
 
 ## New in 0.14.0
 
