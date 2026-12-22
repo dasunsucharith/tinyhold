@@ -64,6 +64,8 @@ export class Village {
     p.y = this.w.groundAt(Math.floor(p.x), Math.floor(p.z)) + 1; this.people.push(p); return p;
   }
   person(id) { return this.people.find((p) => p.id === id); }
+  // A name and an age for somebody who left on the road.
+  christen(m) { const L = m.sex === 'f' ? HER : HIM; m.name = L[m.id % L.length]; m.kin = KIN[(m.id * 5) % KIN.length]; m.born = this.game.day - 17 - m.id % 19; }
   ageOf(p) { return this.game.day - p.born; }
   isChild(p) { return this.ageOf(p) < 11; }
   building(id) { return this.buildings.find((b) => b.id === id); }

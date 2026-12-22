@@ -4,11 +4,7 @@
 
 Each stage ends with a version that can be downloaded and played from the Releases page. Order and content can change along the way.
 
-**Stage 1: Play and lead (0.17)**
-- Travellers, traders and messengers can be played too.
-- Farming, fishing, digging and fighting fires in third person played through and corrected.
-- Battles balanced: how strong your own soldier is, army sizes, terms after a war.
-- A short, gentle guide for new players in each way of playing.
+**Stage 1: Play and lead (0.17), done**
 
 **Stage 2: A world to look at for hours (0.18)**
 - Another pass over water, clouds, smoke, weather and light.
@@ -33,6 +29,13 @@ Each stage ends with a version that can be downloaded and played from the Releas
 
 **Stage 6: Release (1.0)**
 - The finished game on the Releases page, then on the website and on Steam.
+
+## New in 0.17.0
+
+- **Traders, messengers and settlers can be played**: walk with them, lead the way yourself, trade or speak at the end of the road, or begin a new town.
+- **Work in third person**: farming, studying and fighting fires go on until they are done. People who follow you also help to dig and farm. Worn-out quarries still give stone.
+- **Battles** last a little longer. Better weapons help without deciding everything, rifles are worth having, and every battle has some fortune in it. Your own soldier is strong, no longer unstoppable.
+- **First steps**: a short guide for leading, for the god, and for playing on foot. Settings can bring it back.
 
 ## New in 0.16.0
 
@@ -153,6 +156,5 @@ Endless world, nine ages, 34 inventions, nine wonders, neighbour villages, famil
 - One save slot.
 - Armies cross rivers on rafts; there are no sea battles.
 - Away from the third person view, only the first village takes orders. Other towns under your flag still run themselves.
-- Traders and messengers on the road cannot be played yet.
 - The OpenRouter mind has not been tried with a real key yet.
 - The installer is not signed, so Windows shows an "unknown publisher" warning.

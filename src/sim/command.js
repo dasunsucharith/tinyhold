@@ -69,7 +69,9 @@ export function release(v, ids) { for (const p of v.people) if (ids.includes(p.i
 export function obey(v, p, set) {
   const o = p.order, W = v.w, r = v.rng, drop = (t) => { p.order = null; p.thought = t; return false; };
   if (o.k === 'follow') { // stay close, and help with whatever is being done
-    const L = v.person(o.id), t = L?.task; if (!L?.hand) return drop('Back to work, then'); const as = t?.k === 'build' ? { k: 'site', b: t.b } : t?.k === 'chop' ? { k: 'wood', x: t.tree[0], z: t.tree[1] } : null; if (as) { p.order = as; const ok = obey(v, p, set); p.order = o; if (ok) return true; }
+    const L = v.person(o.id), t = L?.task; if (!L?.hand) return drop('Back to work, then'); const as = t?.k === 'build' ? { k: 'site', b: t.b } : t?.k === 'chop' ? { k: 'wood', x: t.tree[0], z: t.tree[1] } : null; if (t?.k === 'dig') { const c = v.pitCell(); if (c && set({ k: 'dig', t: 5 / Math.sqrt(v.fx.stone), act: 'mine', cell: c, face: c }, c[0], c[1], 1)) { p.thought = 'Solid stone down here'; return true; } }
+    if (t?.k === 'tend') { const b = v.building(t.b), c = b?.done && r.pick(v.plansOf(b).crops); if (c && set({ k: 'tend', t: 3, act: b.grow >= 1 ? 'reap' : 'hoe', b: b.id }, b.x + c[0], b.z + c[2], 1)) { p.thought = 'I will take this row'; return true; } }
+    if (as) { p.order = as; const ok = obey(v, p, set); p.order = o; if (ok) return true; }
     if (Math.hypot(L.x - p.x, L.z - p.z) > 4.5) { p.thought = 'Right behind you'; const a = L.dir + Math.PI + (o.i - 2.5) * 0.5; return set({ k: 'idle', t: 0.2 }, Math.floor(L.x + Math.sin(a) * 2.5), Math.floor(L.z + Math.cos(a) * 2.5), 1) || set({ k: 'idle', t: 0.4 }, Math.floor(L.x), Math.floor(L.z), 2); }
     p.path = null; p.task = { k: 'idle', t: 0.5, face: [L.x, L.z] }; p.wait = 0.5; return true;
   }
