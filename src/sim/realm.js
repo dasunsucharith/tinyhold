@@ -2,7 +2,7 @@
 import { clamp } from '../core/noise.js';
 import { WL } from '../world/world.js';
 import { B } from '../world/blocks.js';
-import { AGES, TECH, ROAD } from './ages.js';
+import { AGES, TECH, ROAD, LANES } from './ages.js';
 import { ARMS, SHOT, BLAST, ENGINES, REASONS, TEMPERS, GOVS } from './history.js';
 import { findPath } from './path.js';
 const key = (a, b) => (a < b ? a + '-' + b : b + '-' + a), pick = (r, l) => l[Math.floor(r.next() * l.length)];
@@ -67,7 +67,7 @@ export class Realm {
   link(a, b, r) {
     const age = Math.min(a.age, b.age), tier = age < 2 ? 1 : age < 5 ? 2 : age < 7 ? 3 : 4; let L = r.link; if (!L) { if (Math.hypot(a.x - b.x, a.z - b.z) > 460 || this.laying > 0) return; const P = this.route(a, b), T = []; let wet = 0; for (let i = 1; i < P.length; i++) { const [x0, z0] = P[i - 1], [x1, z1] = P[i], n = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)); for (let k = 0; k < n; k++) { const x = Math.round(x0 + (x1 - x0) * k / n), z = Math.round(z0 + (z1 - z0) * k / n); T.push([x, z]); if (this.game.world.height(x, z) < WL) wet++; } } L = r.link = { path: P, i: 0, tier: 0, sea: wet > 46, n: T.length }; }
     if (L.sea || L.tier >= tier) return; this.laying = (this.laying || 0) + 1; const v = a.age <= b.age ? a : b, W = this.game.world, m = ROAD[Math.min(8, age)]; let k = 0, done = true, dry = 26;
-    for (let i = 1; i < L.path.length && dry; i++) { const [x0, z0] = L.path[i - 1], [x1, z1] = L.path[i], n = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)); for (let j = 0; j < n; j++, k++) { if (k < L.i) continue; if (!dry) { done = false; break; } dry--; L.i++; const x = Math.round(x0 + (x1 - x0) * j / n), z = Math.round(z0 + (z1 - z0) * j / n); for (const t of [...W.treesNear(x, z, 2)]) if (t.alive) this.game.fell(t, 1, 0); v.pave(x, z, m); v.pave(x + 1, z, m); if (age > 3) v.pave(x, z + 1, m);
+    for (let i = 1; i < L.path.length && dry; i++) { const [x0, z0] = L.path[i - 1], [x1, z1] = L.path[i], n = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)); for (let j = 0; j < n; j++, k++) { if (k < L.i) continue; if (!dry) { done = false; break; } dry--; L.i++; const x = Math.round(x0 + (x1 - x0) * j / n), z = Math.round(z0 + (z1 - z0) * j / n); for (const t of [...W.treesNear(x, z, 2)]) if (t.alive) this.game.fell(t, 1, 0); const M = Math.min(Math.hypot(x - a.x, z - a.z), Math.hypot(x - b.x, z - b.z)) < 90 ? LANES[Math.min(8, age)] : m; v.pave(x, z, M); v.pave(x + 1, z, M); if (age > 3) v.pave(x, z + 1, M);
       if (tier === 3 && k % 13 === 6) { const X = x + 3, Z = z + 2, g = W.groundAt(X, Z); if (!W.occAt(X, Z) && !W.isWater(X, Z)) { for (let y = 1; y < 8; y++) W.set(X, g + y, Z, B.LOG); for (const o of [-1, 1]) W.set(X + o, g + 7, Z, B.TIMBER); W.setOcc(X, Z, 1); } } } }
     if (!dry) done = false; if (done || L.i >= L.n) { L.i = 0; L.tier = tier; const T = [a.name, b.name]; this.say(a, b, tier === 3 ? `A telegraph line now joins ${T[0]} and ${T[1]}. News arrives before the person who made it.` : tier === 1 ? `A path now joins ${T[0]} and ${T[1]}.` : tier === 2 ? `A paved road now joins ${T[0]} and ${T[1]}.` : `A fast road now joins ${T[0]} and ${T[1]}.`, true); }
   }
@@ -195,7 +195,7 @@ export class Realm {
   // The winners reach the streets: some damage, some loot, then home before dark.
   raid(q, A, B, dt) {
     if ((q.hit -= dt) > 0 || q.hits >= 3) { if (q.hits >= 3 && !q.load) { q.load = {}; for (const k of ['food', 'wood', 'stone']) { const n = Math.round(B[k] * 0.16); B[k] -= n; q.load[k] = n; } this.say(A, B, `${A.name} leaves ${B.name} with what it can carry.`, true); B.unrest += 8; } return; }
-    q.hit = 2.6; q.hits++; const l = B.buildings.filter((b) => b.done && !b.fire && b.role !== 'farm' && b.role !== 'park' && b.role !== 'wonder').sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z)), b = l[q.hits - 1]; if (!b) return; const wall = B.count('guard', true) ? 0.6 : 1; this.game.emit({ t: 'fire', k: BLAST[q.eng?.k ?? 0] || 'torch', e: q.eng?.k ?? 0, x: q.x, z: q.z, tx: b.x + b.w / 2, tz: b.z + b.d / 2, wall: 1 }); B.damage(b, Math.round((8 + b.age * 5) * wall)); if (q.arm < 6 && this.rng.next() < 0.3) this.game.ignite({ v: B, b });
+    q.hit = 2.6; q.hits++; const l = B.buildings.filter((b) => b.done && !b.fire && b.role !== 'farm' && b.role !== 'park' && b.role !== 'green' && b.role !== 'wonder').sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z)), b = l[q.hits - 1]; if (!b) return; const wall = B.count('guard', true) ? 0.6 : 1; this.game.emit({ t: 'fire', k: BLAST[q.eng?.k ?? 0] || 'torch', e: q.eng?.k ?? 0, x: q.x, z: q.z, tx: b.x + b.w / 2, tz: b.z + b.d / 2, wall: 1 }); B.damage(b, Math.round((8 + b.age * 5) * wall)); if (q.arm < 6 && this.rng.next() < 0.3) this.game.ignite({ v: B, b });
   }
   // ---- what the player asks for
   order(k, id) {

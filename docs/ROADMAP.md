@@ -1,5 +1,14 @@
 # Where things stand
 
+## New in 0.12.0
+
+- Real streets. From the coach age, towns lay out proper streets: two lanes, kerbs, pavements and lamps. Cars bring asphalt, lane lines, zebra crossings and traffic lights. Older saves get their streets on loading.
+- Cars, vans, buses, hover vehicles, trucks and tanks are their true size beside people.
+- Traffic keeps to its own lane, takes turns at junctions, slows for bends, keeps its distance and stops for anyone on the road or about to cross. Drivers get out and walk round to the pavement.
+- People walk on pavements and footpaths and cross at the crossings. Animals keep off the streets.
+- Parks, from the village common to the sky meadow: ponds, flower beds, benches, swings and slides. People sit, stroll, picnic and play there, and parks lift health and mood.
+- Towns pull down old buildings to make way for streets and for better buildings. A replacement for a home in the way goes up first, so nobody is left without a roof.
+
 ## New in 0.11.0
 
 - Water is a real moving surface. Rings spread, cross each other and bounce off the banks; swimmers, rafts and falling drops leave wakes and ripples. Wind raises waves with sharp crests, small breakers roll in at the shore, and foam breaks into lace.

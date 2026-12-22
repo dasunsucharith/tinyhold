@@ -96,6 +96,7 @@ export function drawPerson(kit, R, C, G, p, x, y, z, o, S, dt, time) {
   else if (act === 'weave') { const a = Math.sin(t * 1.8); rs(-1.1, -0.2 + 0.3 * a, -0.7); ls(-1.1, -0.2 - 0.3 * a, -0.7); T[1] = 0.2 * a; T[0] = 0.12; T[3] = 0.1; }
   else if (act === 'drive') { const a = o.steer ?? 0; rs(-1.02 - a * 0.25, -0.12, -0.45); ls(-1.02 + a * 0.25, -0.12, -0.45); T[0] = -0.05; }
   else if (act === 'sit') { rs(-0.42, -0.05, -0.75); ls(-0.42, -0.05, -0.75); T[0] = -0.08; T[4] = 0.4 * Math.sin(t * 0.4 + p.id); }
+  else if (act === 'ride') { rs(-1.35, 0.12, -1.0); ls(-1.35, 0.12, -1.0); T[0] = -0.1; T[8] = T[14] = -1.45 + 0.25 * Math.sin(t * 2.15); T[9] = T[15] = 0.7 - 0.45 * Math.sin(t * 2.15); }
   if (o.seat) { T[2] = 1; if (o.seat > 0.4) { T[8] = T[14] = -1.5; T[9] = 1.5 + 0.08 * Math.sin(t * 0.7); T[15] = 1.42; } }
   const war = o.arm !== undefined; if (war && !act && !p.carry) { if (o.arm < 4 || o.arm === 8) rs(-0.62 + 0.05 * sn * w, 0.06, -0.95); else { rs(-0.42, -0.1, -1.35); ls(-0.62, -0.3, -1.1); } if (o.flag) { rs(-1.15, 0, -1.05); } }
   const dry = !war && o.wet > 0.14 && !kid && e0 > 0 && !tool && !p.carry && act !== 'dance' && act !== 'rest' && p.id % 4 !== 1; if (dry) rs(-1.05, -0.12, -1.35);

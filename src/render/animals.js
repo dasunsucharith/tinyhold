@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { WL } from '../world/world.js';
 import { U } from './materials.js';
 import { clamp } from '../core/noise.js';
+import { wayAt } from '../sim/streets.js';
 import { mat, root, joint } from './rig.js';
 import { coat } from './sculpt.js';
 const R0 = mat(), J1 = mat(), J2 = mat(), J3 = mat(), J4 = mat(), J5 = mat();
@@ -105,7 +106,7 @@ export class Wildlife {
       }
       if (c.go || s.move === 'fish') {
         const v = s.sp * (c.size < 0.7 ? 0.8 : 1) * dt * (c.go ? 1 : 0.35), nx = c.x + Math.sin(c.dir) * v, nz = c.z + Math.cos(c.dir) * v, X = Math.floor(nx), Z = Math.floor(nz);
-        if (water ? !W.isWater(X, Z) || W.occAt(X, Z) === 1 : W.occAt(X, Z) === 1 || W.isWater(X, Z) || Math.abs(W.groundAt(X, Z) + 1 - c.y) > 1.6) { c.dir += 1.4 + Math.random(); c.block = (c.block || 0) + 1; } else { c.x = nx; c.z = nz; }
+        if (water ? !W.isWater(X, Z) || W.occAt(X, Z) === 1 : W.occAt(X, Z) === 1 || W.isWater(X, Z) || Math.abs(W.groundAt(X, Z) + 1 - c.y) > 1.6 || (wayAt(W, X, Z) && !wayAt(W, Math.floor(c.x), Math.floor(c.z)))) { c.dir += 1.4 + Math.random(); c.block = (c.block || 0) + 1; } else { c.x = nx; c.z = nz; }
       }
       const gy = water ? WL + (s.move === 'fish' ? 0.42 : 0.72) + Math.sin(t * 1.5 + c.ph) * 0.05 : W.groundAt(Math.floor(c.x), Math.floor(c.z)) + 1; if (water || c.y === undefined) c.y += (gy - c.y) * Math.min(1, dt * 9);
       if (!water) { const e = s.l * 0.4 * c.size, fx = Math.sin(c.face ?? c.dir) * e, fz = Math.cos(c.face ?? c.dir) * e, hy = e > 0.4 ? (this.a.floor(c.x + fx, c.z + fz, c.y) + this.a.floor(c.x - fx, c.z - fz, c.y)) / 2 : this.a.floor(c.x, c.z, c.y); c.y = Math.abs(hy - (c.y ?? hy)) > 1 ? hy : c.y + (hy - c.y) * Math.min(1, dt * 10); } const mv = Math.hypot(c.x - (c.ox ?? c.x), c.z - (c.oz ?? c.z)) / Math.max(dt, 0.001); c.ox = c.x; c.oz = c.z; c.vel = (c.vel ?? 0) + (mv - (c.vel ?? 0)) * Math.min(1, dt * 7); c.wk = clamp(c.vel / s.sp * 1.3, 0, 1); c.gait = (c.gait ?? c.ph) + Math.min(16, c.vel / (Math.max(0.3, s.h) * 1.75 * c.size) * 6.283) * dt; c.hopP = (c.hopP ?? 0) + dt * (s.hop ? 7 : 11);

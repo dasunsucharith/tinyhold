@@ -17,6 +17,7 @@ export function localDecide(v) {
       case 'guard': s = o.have === 0 ? 3.5 + (v.scars.fire ? 3 : 0) : v.pop / o.have > 45 ? 2 : 0; break;
       case 'trade': s = o.have === 0 ? 4 : v.pop / o.have > 40 ? 2 : 0; break;
       case 'park': s = o.have === 0 ? 3 : v.pop / o.have > 28 ? 1.8 : 0; break;
+      case 'green': s = o.have === 0 ? (v.pop > 22 ? 5 : 1) : v.pop / o.have > 42 ? 3.2 : 0; break;
       case 'power': s = o.have === 0 ? 5 : v.pop > 80 && o.have < 2 ? 2 : 0; break;
       case 'wonder': s = 6; break;
       case 'upgrade': s = 4.6; break;

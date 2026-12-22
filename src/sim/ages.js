@@ -67,6 +67,9 @@ export const STYLE = [
 ];
 export const ROAD = [B.PATH, B.PATH, B.PAVE, B.ROADCOB, B.ROADCOB, B.ROADCOB, B.ASPHALT, B.ASPHALT, B.ROADGLOW];
 
+// Lanes between the houses are for feet; from the age of coaches on, traffic has streets of its own (see streets.js).
+export const LANES = [B.PATH, B.PATH, B.PAVE, B.ROADCOB, B.PAVE, B.PAVE, B.PAVE, B.PAVE, B.PAVE];
+
 export const ROLES = {
   home: { w: 9, d: 9, min: 0, wood: 14, stone: 4, label: ['Hide hut', 'Mud house', 'Villa', 'Timber house', 'Townhouse', 'Brick terrace', 'Apartments', 'Glass tower', 'Sky garden tower'] },
   store: { w: 9, d: 9, min: 0, wood: 18, stone: 4, label: ['Food store', 'Granary', 'Granary', 'Tithe barn', 'Warehouse', 'Warehouse', 'Cold store', 'Supermarket', 'Matter bank'] },
@@ -76,6 +79,7 @@ export const ROLES = {
   guard: { w: 7, d: 7, min: 2, wood: 12, stone: 16, label: ['', '', 'Watch post', 'Watchtower', 'Bell tower', 'Fire station', 'Fire station', 'Rescue centre', 'Drone tower'] },
   trade: { w: 11, d: 9, min: 2, wood: 18, stone: 10, label: ['', '', 'Forum stalls', 'Market', 'Exchange', 'Arcade', 'Department store', 'Mall', 'Bazaar of light'] },
   park: { w: 9, d: 9, min: 2, wood: 6, stone: 12, label: ['', '', 'Fountain garden', 'Village green', 'Formal garden', 'Public park', 'Public park', 'Eco park', 'Floating garden'] },
+  green: { w: 19, d: 15, min: 3, wood: 14, stone: 14, label: ['', '', '', 'Village common', 'Pleasure garden', 'City park', 'City park', 'Eco park', 'Sky meadow'] },
   power: { w: 11, d: 9, min: 5, wood: 20, stone: 26, label: ['', '', '', '', '', 'Steam works', 'Power station', 'Solar field', 'Fusion core'] },
   wonder: { w: 17, d: 17, min: 0, wood: 50, stone: 60, label: AGES.map((a) => a.wonder) },
 };

@@ -139,6 +139,19 @@ const works = {
     for (const [x, z] of [[1, 1], [7, 1], [1, 7], [7, 7]]) { if (a % 2) { p.box(x, 0, z, x, 2, z, B.LOG); p.dome(x, 3, z, 1.4, r.chance(0.4) ? B.BLOSSOM : B.LEAF2); } else { p.set(x, 0, z, B.BUSH); p.set(x, 1, z, B.LEAF); } }
     for (const [x, z] of [[2, 0], [0, 2], [6, 8], [8, 6], [6, 0], [0, 6], [2, 8], [8, 2]]) p.set(x, 0, z, r.pick([B.FLOWERR, B.FLOWERY, B.FLOWERB, B.FLOWERP]));
   },
+  // A real park: lawns, paths, trees, a pond, a bandstand, flower beds, benches and somewhere to swing.
+  green(p, a, S, r) {
+    const path = a > 3 ? B.PAVE : B.PATH, put = (k, x, z, d) => p.props.push({ k, x, z, d }); p.open = true; p.props = []; p.box(0, -1, 0, 18, -1, 14, B.GRASS);
+    p.box(9, -1, 0, 9, -1, 14, path); p.box(0, -1, 7, 18, -1, 7, path); p.ring(3, -1, 3, 15, 11, path); p.disc(9, -1, 7, 2.6, path);
+    for (let x = 0; x <= 18; x++) for (const z of [0, 14]) if (Math.abs(x - 9) > 1) p.set(x, 0, z, B.BUSH); for (let z = 1; z < 14; z++) for (const x of [0, 18]) if (Math.abs(z - 7) > 1) p.set(x, 0, z, B.BUSH);
+    p.disc(6, 0, 5, 1.7, B.MARBLE, true); p.disc(6, 0, 5, 0.9, B.SKY); // the pond, and the ducks know it
+    if (a < 7) { for (const [x, z] of [[8, 6], [10, 6], [8, 8], [10, 8]]) p.box(x, 0, z, x, 3, z, a > 4 ? B.IRON : B.TIMBER); p.hip(8, 6, 10, 8, 4, a > 4 ? B.COPPER : B.ROOFRED); } else { p.box(9, 0, 7, 9, 3, 7, B.WHITE); p.disc(9, 4, 7, 2.4, B.SOLAR); if (a === 8) p.set(9, 5, 7, B.GLOW); }
+    const leaf = () => r.pick([B.LEAF, B.LEAF2, B.LEAF2, B.BLOSSOM]); for (const [x, z] of [[1, 2], [17, 2], [1, 12], [17, 12], [5, 13], [13, 1]]) { p.box(x, 0, z, x, 3, z, r.chance(0.3) ? B.BIRCH : B.LOG); p.dome(x, 3, z, 1.7, leaf()); }
+    for (const [x, z] of [[5, 9], [6, 9], [7, 9], [5, 10], [6, 10], [7, 10], [2, 5], [2, 9], [16, 5], [16, 9], [11, 13], [7, 1]]) p.set(x, 0, z, r.pick([B.FLOWERR, B.FLOWERY, B.FLOWERB, B.FLOWERP, B.LAVENDER, B.FLOWERW]));
+    if (a > 3) p.box(11, -1, 4, 14, -1, 6, B.SAND); if (a > 3) { put('swing', 12, 4, 0); put('swing', 13, 4, 0); put('slide', 13, 6, 1); }
+    put('bench', 8, 3, 0); put('bench', 4, 7, 2); put('bench', 14, 8, 0); put('bench', 12, 11, 2); put('bench', 3, 10, 1); put('bench', 15, 4, 3);
+    for (const [x, z] of [[7, 12], [11, 2]]) { p.box(x, 0, z, x, 2, z, B.LAMPPOST); p.set(x, 3, z, a === 8 ? B.GLOW : B.LAMP); }
+  },
   power(p, a, S, r) {
     if (a === 5 || a === 6) { const h = body(p, S, r, 1, 1, 9, 5, 2, { alongX: true, wall: B.BRICK, roof: B.SLATE, shape: 'gable' }); for (const x of [2, 6]) chimney(p, x, 6, h.top + 14, B.BRICKD, 1); } else if (a === 7) {
       p.open = true; for (const z of [1, 4, 7]) p.shape('solar', { x0: 1, x1: 6, z0: z, z1: z + 1, y: 0 }, () => { for (let x = 1; x < 7; x++) { p.set(x, 0, z, B.STEEL); p.set(x, 1, z, B.SOLAR); p.set(x, 0, z + 1, B.SOLAR); } });
@@ -188,6 +201,6 @@ export function blueprint(role, age, seed, rot, land = 'temperate') {
   for (const [key, id] of p.m) { const [x, z] = turn((key & 255) - 64, ((key >> 8) & 255) - 64), b = [x, (key >> 16) - 8, z, id], o = p.own.get(key); blocks.push(b); if (o && id) parts[o - 1].cells.push(b); }
   blocks.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]);
   const side = rot % 2 === 1, spin = p.spin && { ...p.spin, ...(([x, y, z]) => ({ x, y, z }))(t3([p.spin.x, p.spin.y, p.spin.z])), rot }, glow = p.glow && { ...p.glow, ...(([x, y, z]) => ({ x, y, z }))(t3([p.glow.x, p.glow.y, p.glow.z])) };
-  const out = { w: side ? d : w, d: side ? w : d, W: w, D: d, rot, role, blocks, parts: parts.filter((q) => q.cells.length), door: turn(w >> 1, d), smoke: p.smoke.map(t3), crops: p.crops.map(t3), spin, glow, open: p.open, room: p.room };
+  const out = { w: side ? d : w, d: side ? w : d, W: w, D: d, rot, role, blocks, parts: parts.filter((q) => q.cells.length), door: turn(w >> 1, d), smoke: p.smoke.map(t3), crops: p.crops.map(t3), spin, glow, open: p.open, room: p.room, props: p.props?.map((q) => { const [x, z] = turn(q.x, q.z); return { ...q, x, z, d: (q.d + rot) % 4 }; }) };
   cache.set(k, out); return out;
 }

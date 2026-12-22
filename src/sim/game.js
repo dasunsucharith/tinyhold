@@ -11,6 +11,7 @@ export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 export const DISASTERS = {
   storm: { name: 'Thunderstorm', dur: 34 }, hurricane: { name: 'Hurricane', dur: 36 }, blizzard: { name: 'Blizzard', dur: 48 }, drought: { name: 'Drought', dur: 110 }, quake: { name: 'Earthquake', dur: 7 }, wildfire: { name: 'Wildfire', dur: 4 }, meteor: { name: 'Meteor', dur: 5 },
 };
+import { modernise, chart } from './streets.js';
 import { landOf } from './lands.js';
 import { KINDS, YIELD, FEASTS, WARMFEASTS, pickSky, snows } from './sky.js';
 const NAMES = ['Tinyhold', 'Mossford', 'Larkmere', 'Copperdell', 'Wrenfield', 'Alderwick', 'Pebblebrook', 'Thistledown', 'Harrowgate', 'Silverfen', 'Oakhollow', 'Duskwater', 'Marrowby', 'Hollin Cross', 'Eastmarch', 'Fernhythe', 'Stonewell', 'Goldmoor', 'Kettlebay', 'Ravenscar'];
@@ -134,7 +135,7 @@ export class Game {
   }
   ignite(o) {
     if (this.fires.length > 40) return;
-    if (o.b) { if (o.b.fire || o.b.role === 'park' || !o.b.done && o.b.oi < 40) return; o.b.fire = 1; this.fires.push({ v: o.v.id, b: o.b.id, x: o.b.x + (o.b.w >> 1), z: o.b.z + (o.b.d >> 1), y: o.b.y, str: 1, t: 0, next: 0, life: 40 }); o.v.scars.fire = (o.v.scars.fire || 0) + 1; } else { const t = o.tree; if (this.fires.some((f) => f.tx === t.x && f.tz === t.z)) return; const v = this.nearest(t.x, t.z); this.fires.push({ v: Math.hypot(v.x - t.x, v.z - t.z) < 55 ? v.id : -1, tx: t.x, tz: t.z, x: t.x, z: t.z, y: t.y + 3, str: 0.5, t: 0, next: 0, life: 14 }); }
+    if (o.b) { if (o.b.fire || o.b.role === 'park' || o.b.role === 'green' || o.b.raze || !o.b.done && o.b.oi < 40) return; o.b.fire = 1; this.fires.push({ v: o.v.id, b: o.b.id, x: o.b.x + (o.b.w >> 1), z: o.b.z + (o.b.d >> 1), y: o.b.y, str: 1, t: 0, next: 0, life: 40 }); o.v.scars.fire = (o.v.scars.fire || 0) + 1; } else { const t = o.tree; if (this.fires.some((f) => f.tx === t.x && f.tz === t.z)) return; const v = this.nearest(t.x, t.z); this.fires.push({ v: Math.hypot(v.x - t.x, v.z - t.z) < 55 ? v.id : -1, tx: t.x, tz: t.z, x: t.x, z: t.z, y: t.y + 3, str: 0.5, t: 0, next: 0, life: 14 }); }
   }
   stepFires(dt) {
     if (!this.fires.length) return; const r = this.rng;
@@ -165,5 +166,5 @@ export class Game {
   welcome() { const v = this.home; v.arrive(3); }
 
   save() { const o = { world: this.world.save(), villages: this.villages.map((v) => v.save()), realm: this.realm.save() }; for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'player', 'seen']) o[k] = this[k]; return structuredClone(o); }
-  restore(d) { for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'player', 'seen']) if (d[k] !== undefined) this[k] = d[k]; this.villages = d.villages.map((v) => Village.load(this, v)); const at = new Set(this.realm.bands.map((b) => b.id)); if (this.villages.length < PEOPLES) this.peoples(PEOPLES, Math.max(0, this.home.age - 1)); for (const v of this.villages) for (const p of v.people) if (p.band && !at.has(p.band)) { p.band = 0; p.hidden = false; } for (const v of this.villages) for (const b of v.buildings) if (b.fire) { b.fire = 0; b.hurt = true; } }
+  restore(d) { for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'player', 'seen']) if (d[k] !== undefined) this[k] = d[k]; this.villages = d.villages.map((v) => Village.load(this, v)); const at = new Set(this.realm.bands.map((b) => b.id)); if (this.villages.length < PEOPLES) this.peoples(PEOPLES, Math.max(0, this.home.age - 1)); for (const v of this.villages) for (const p of v.people) if (p.band && !at.has(p.band)) { p.band = 0; p.hidden = false; } for (const v of this.villages) for (const b of v.buildings) if (b.fire) { b.fire = 0; b.hurt = true; } for (const v of this.villages) if (v.streets) chart(v); else modernise(v); }
 }

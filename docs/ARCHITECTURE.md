@@ -27,6 +27,8 @@ The simulation, saves and building plans still use whole blocks. Only drawing hi
 - `src/sim/talk.js` holds conversations. They live outside the save, in a list per village, and only change what people look like, say and how long they stay.
 - `src/render/rooms.js` furnishes the one building that stands open and seats the people who are in it (`p.hidden` at home, or `p.in` while a task runs indoors). Building plans carry `room` (walls, floor height, floors, door). The cut itself is `opened()` in `materials.js`, shared by the picture and the shadows. `src/render/cabins.js` does the same for vehicles.
 
+- `src/sim/streets.js` plans and lays each town's streets. `v.streets` (grid lines and edges) is saved; `W.way` (tile kind: carriageway, pavement, crossing) and `W.plot` (tiles kept free) are rebuilt from it by `chart`. `modernise` gives older saves their streets on loading.
+- `src/render/traffic.js` turns the streets into lanes and drives on them: right-hand traffic, one vehicle at a time in a junction, braking for `v.feet` (people on or about to step on the road). It also draws paint, kerbs, signals and park furniture (`plan.props`). Traffic is only for show and is not saved.
 - `src/render/rig.js`: joints and rounded shapes. `people.js`: poses, clothes by land and age. `animals.js`: species and gaits. Stride follows the distance really travelled, so feet do not slide.
 - `src/sim/lands.js`: the six homelands, their climate and building styles. `blueprint(role, age, seed, rot, land)` uses them.
 
