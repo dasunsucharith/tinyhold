@@ -1,5 +1,8 @@
 # Where things stand
 
+## New in 0.2.0
+Twelve landscapes, waterfalls (one near every home), 50 kinds of animals in herds, a journal of finds, composed calm music, a folder for your own tracks (`src/music`), separate music and nature volume. Random disasters are now off unless switched on in Settings. Saves from 0.1.0 keep their old land and old disaster setting.
+
 ## Working in 0.1.0
 Endless world, nine ages, 34 inventions, nine wonders, neighbour villages, families, seven disasters, seasons, god mode, walking mode, watch mode, saving, optional OpenRouter mind, Windows packaging.
 

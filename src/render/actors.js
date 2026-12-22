@@ -6,6 +6,7 @@ import { WL } from '../world/world.js';
 import { blueprint } from '../sim/blueprints.js';
 import { U, blockColor, actorMaterial } from './materials.js';
 import { hash2, clamp } from '../core/noise.js';
+import { Wildlife } from './animals.js';
 
 class Batch {
   constructor(scene, cap, mat, shadow = true) { this.cap = cap; this.n = 0; this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, cap); this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = shadow; this.m = this.mesh.instanceMatrix.array; this.k = this.mesh.instanceColor.array; scene.add(this.mesh); }
@@ -28,7 +29,7 @@ export class Actors {
   constructor(scene, game) {
     this.game = game; this.scene = scene; this.b = new Batch(scene, 9000, actorMaterial()); this.g = new Batch(scene, 3200, actorMaterial(true), false);
     const cm = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.9 }); this.cloudMat = cm; this.c = new Batch(scene, 1600, cm, false); this.c.mesh.renderOrder = 5;
-    this.smooth = new WeakMap(); this.parts = []; this.critters = []; this.cars = []; this.birds = Array.from({ length: 16 }, (_, i) => ({ a: i * 0.7, r: 22 + (i % 5) * 7, h: 50 + (i % 4) * 5, s: 0.18 + (i % 3) * 0.05 })); this.t = 0; this.shake = 0; this.flash = 0; this.bolts = [];
+    this.smooth = new WeakMap(); this.parts = []; this.wild = new Wildlife(this); this.cars = []; this.birds = Array.from({ length: 16 }, (_, i) => ({ a: i * 0.7, r: 22 + (i % 5) * 7, h: 50 + (i % 4) * 5, s: 0.18 + (i % 3) * 0.05 })); this.t = 0; this.shake = 0; this.flash = 0; this.bolts = [];
     this.weather(scene);
   }
   weather(scene) {
@@ -46,7 +47,7 @@ export class Actors {
         case 'debris': this.puff(e.x + 0.5, e.y + 0.5, e.z + 0.5, 2, blockColor[e.id], { s: 0.6, v: e.wind ? 14 : 5, up: e.wind ? 14 : 5, life: e.wind ? 2.2 : 1.2 }); sound?.tick('crack'); break;
         case 'dust': this.puff(e.x + 0.5, e.y + 1, e.z + 0.5, 4, STONEC, { s: 0.22 }); sound?.tick('dig'); break;
         case 'break': this.puff(e.x + 0.5, e.y + 0.5, e.z + 0.5, 7, blockColor[e.id], { s: 0.28, v: 4 }); sound?.tick('dig'); break;
-        case 'fell': this.puff(e.x + 0.5, e.y + 6, e.z + 0.5, 26, e.type === 'pine' ? blockColor[B.PINE] : e.type === 'cherry' ? blockColor[B.BLOSSOM] : blockColor[B.LEAF], { s: 0.6, spread: 5, tall: 5, v: e.wind ? 16 : 3, up: e.wind ? 9 : 1, life: 1.4 }); sound?.tick('fell'); break;
+        case 'fell': this.puff(e.x + 0.5, e.y + 6, e.z + 0.5, 26, e.type === 'pine' ? blockColor[B.PINE] : e.type === 'cherry' ? blockColor[B.BLOSSOM] : e.type === 'maple' ? blockColor[B.MAPLE] : ['jungle', 'bamboo'].includes(e.type) ? blockColor[B.JLEAF] : blockColor[B.LEAF], { s: 0.6, spread: 5, tall: 5, v: e.wind ? 16 : 3, up: e.wind ? 9 : 1, life: 1.4 }); sound?.tick('fell'); break;
         case 'splash': this.puff(e.x + 0.5, e.y, e.z + 0.5, 8, WATERC, { s: 0.25, up: 4, spread: 4 }); break;
         case 'soul': this.puff(e.x, e.y + 1, e.z, 8, WARM, { g: 1, up: 2, s: 0.18, life: 2.4, glow: 1, v: 0.6 }); break;
         case 'done': this.puff(e.x, e.y, e.z, 26, [WARM, W, STRAW], { spread: 9, tall: 5, up: 5, s: 0.22, life: 1.3 }); sound?.chime(); break;
@@ -99,7 +100,7 @@ export class Actors {
     }
     if (view.player) { const p = view.player; this.human(p, p.x, p.y, p.z, { era: G.home.age, age: 25, moving: p.moving, act: p.act }); g.box(p.x, p.y + 3.5 + Math.sin(t * 3) * 0.1, p.z, 0.22, 0.22, 0.22, WARM, t * 2, 0, 1.3); }
     for (const f of G.fires) if (this.inside(f.x, f.z)) { const n = f.b ? 5 : 2; if (Math.random() < dt * 34) this.puff(f.x + 0.5, f.y + 1 + Math.random() * 5, f.z + 0.5, n, FIRE, { g: 5, up: 3.5, v: 1.2, wx: w.wind * 4, spread: f.b ? 7 : 3.5, s: 0.65, life: 0.7, glow: 1, mul: 1.7 }); if (Math.random() < dt * 9) this.puff(f.x + 0.5, f.y + 8, f.z + 0.5, 1, [INK, SMOKE[2]], { g: 1, up: 3, v: 1, wx: 1 + w.wind * 6, s: 1, grow: 0.9, life: 3.5, spread: 4 }); }
-    this.critter(dt * Math.min(sp, 2), cx, cz, R); this.traffic(dt * Math.min(sp, 2.5)); this.sky(dt, cx, cz, R, w, night, view);
+    this.wild.update(dt * Math.min(sp, 2), cx, cz, R, view); this.traffic(dt * Math.min(sp, 2.5)); this.sky(dt, cx, cz, R, w, night, view);
     for (const d of G.disasters) {
       if (d.type === 'hurricane') { const gy = G.world.groundAt(Math.round(d.px), Math.round(d.pz)); for (let i = 0; i < 330; i++) { const h = (i / 330) ** 0.8, y = gy + h * 44, r = 1.6 + h * h * 15 + Math.sin(i * 7.3) * 1.2, a = i * 2.399 + t * (9 - h * 4.5), ox = Math.sin(t * 1.3 + h * 4) * h * 4; const X = d.px + ox + Math.cos(a) * r, Z = d.pz + Math.sin(a) * r; if (this.inside(X, Z)) b.box(X, y, Z, 0.5 + h * 1.3, 0.4 + h, 0.5 + h * 1.3, SMOKE[i % 3], a, 0, 0.55 + h * 0.4); } if (Math.random() < dt * 30) this.puff(d.px, gy + 1, d.pz, 3, [blockColor[B.DIRT], blockColor[B.LEAF]], { v: 18, up: 9, s: 0.45, spread: 7 }); }
       if (d.type === 'meteor' && d.t < 3) { const q = 1 - d.t / 3, y = G.world.groundAt(Math.round(d.x), Math.round(d.z)), X = d.x + q * 70, Y = y + q * 110, Z = d.z - q * 40; g.box(X, Y, Z, 3, 3, 3, FIRE[1], t * 5, t * 4, 2); b.box(X, Y, Z, 3.2, 2, 3.2, INK, t * 5, t * 4); this.puff(X, Y, Z, 4, FIRE, { g: 0, up: 1, v: 2, s: 1.3, life: 0.9, glow: 1, mul: 1.7 }); }
@@ -112,22 +113,6 @@ export class Actors {
   particles(dt) {
     const W0 = this.game.world; this.parts = this.parts.filter((p) => (p.t += dt) < p.life);
     for (const p of this.parts) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.g < -5) { const gy = W0.groundAt(Math.floor(p.x), Math.floor(p.z)) + 1.1; if (p.y < gy && p.vy < 0) { p.y = gy; p.vy *= -0.3; p.vx *= 0.6; p.vz *= 0.6; } } const q = p.t / p.life, s = (p.s + p.grow * p.t) * (q > 0.6 ? (1 - q) / 0.4 : 1); if (s > 0.02 && this.inside(p.x, p.z, 0)) (p.glow ? this.g : this.b).box(p.x, p.y, p.z, s, s, s, p.col, p.t * 3, 0, p.mul); }
-  }
-  critter(dt, cx, cz, R) {
-    const G = this.game, W0 = G.world, b = this.b, t = this.t;
-    this.critters = this.critters.filter((c) => Math.hypot(c.x - cx, c.z - cz) < R + 6);
-    for (let i = 0; i < 2 && this.critters.length < 34; i++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * R * 0.95, x = Math.floor(cx + Math.cos(a) * r), z = Math.floor(cz + Math.sin(a) * r); if (!W0.peek(x >> 5, z >> 5)?.mesh || W0.occAt(x, z) || W0.isWater(x, z) || W0.groundAt(x, z) > 60) continue; let near = false; for (const v of G.villages) if (Math.hypot(v.x - x, v.z - z) < 30) near = true; this.critters.push({ k: near ? (Math.random() < 0.5 ? 'hen' : 'sheep') : ['deer', 'deer', 'rabbit', 'sheep', 'fox'][(Math.random() * 5) | 0], x: x + 0.5, z: z + 0.5, y: W0.groundAt(x, z) + 1, dir: Math.random() * 6, w: Math.random() * 4, go: false, ph: Math.random() * 6 }); }
-    for (const c of this.critters) {
-      if ((c.w -= dt) < 0) { c.go = !c.go; c.w = c.go ? 1 + Math.random() * 2.5 : 2 + Math.random() * 5; if (c.go) c.dir += (Math.random() - 0.5) * 3; }
-      if (c.go) { const s = (c.k === 'deer' ? 3.2 : c.k === 'rabbit' ? 3.6 : 1.7) * dt, nx = c.x + Math.sin(c.dir) * s, nz = c.z + Math.cos(c.dir) * s, X = Math.floor(nx), Z = Math.floor(nz); if (W0.occAt(X, Z) === 1 || W0.isWater(X, Z) || Math.abs(W0.groundAt(X, Z) + 1 - c.y) > 1.6) c.dir += 1.7; else { c.x = nx; c.z = nz; } }
-      const gy = W0.groundAt(Math.floor(c.x), Math.floor(c.z)) + 1; c.y += (gy - c.y) * Math.min(1, dt * 9); if (!this.inside(c.x, c.z)) continue; const hop = c.go ? Math.abs(Math.sin(t * (c.k === 'rabbit' ? 9 : 7) + c.ph)) : 0, sw = c.go ? Math.sin(t * 10 + c.ph) * 0.6 : 0, eat = !c.go && Math.sin(t * 0.7 + c.ph) > 0.2 ? 0.55 : 0, Q = (s, px, py, pz, pit, oy, oz, sx, sy, sz, col, m) => b.part(c.x, c.y + (c.k === 'rabbit' ? hop * 0.5 : 0), c.z, c.dir, s, px, py, pz, pit, oy, oz, sx, sy, sz, col, m);
-      const legs = (s, h, w, l, th, col) => { for (const [a, e, q] of [[-w, l, 1], [w, l, -1], [-w, -l, -1], [w, -l, 1]]) Q(s, a, h, e, sw * q, -h / 2, 0, th, h, th, col); };
-      if (c.k === 'sheep') { legs(1, 0.6, 0.3, 0.42, 0.2, INK); Q(1, 0, 0.98, 0, 0, 0, 0, 0.98, 0.86, 1.36, W, 0.93); Q(1, 0, 1.2, 0.75, eat, 0, 0.15, 0.5, 0.5, 0.52, INK); }
-      else if (c.k === 'deer') { legs(1, 1.05, 0.25, 0.5, 0.18, DEER); Q(1, 0, 1.4, 0, 0, 0, 0, 0.7, 0.72, 1.5, DEER); Q(1, 0, 1.6, 0.6, eat * 2, 0.45, 0.15, 0.32, 1, 0.34, DEER); Q(1, 0, 1.6, 0.6, eat * 2, 0.98, 0.35, 0.4, 0.4, 0.62, DEER, 1.1); Q(1, -0.2, 1.6, 0.6, eat * 2, 1.4, 0.1, 0.08, 0.6, 0.08, WOODC); Q(1, 0.2, 1.6, 0.6, eat * 2, 1.4, 0.1, 0.08, 0.6, 0.08, WOODC); Q(1, 0, 1.55, -0.8, 0, 0, 0, 0.24, 0.3, 0.14, W); }
-      else if (c.k === 'hen') { Q(1, 0, 0.45, 0, 0, 0, 0, 0.44, 0.44, 0.6, c.ph > 3 ? W : DEER); Q(1, 0, 0.7, 0.26, eat * 1.6, 0.1, 0.05, 0.26, 0.34, 0.26, c.ph > 3 ? W : DEER); Q(1, 0, 0.7, 0.26, eat * 1.6, 0.31, 0.05, 0.08, 0.12, 0.2, RED); Q(1, 0, 0.7, 0.26, eat * 1.6, 0.1, 0.23, 0.1, 0.08, 0.14, STRAW); }
-      else if (c.k === 'rabbit') { Q(1, 0, 0.32, 0, 0, 0, 0, 0.4, 0.42, 0.6, STONEC, 1.1); Q(1, 0, 0.6, 0.32, 0, 0, 0, 0.34, 0.34, 0.34, STONEC, 1.15); Q(1, -0.09, 0.9, 0.28, -0.2, 0, 0, 0.1, 0.4, 0.08, STONEC); Q(1, 0.09, 0.9, 0.28, -0.2, 0, 0, 0.1, 0.4, 0.08, STONEC); }
-      else { legs(1, 0.45, 0.18, 0.35, 0.14, INK); Q(1, 0, 0.66, 0, 0, 0, 0, 0.48, 0.46, 1.1, FOX); Q(1, 0, 0.9, 0.62, 0, 0, 0, 0.42, 0.4, 0.44, FOX); Q(1, 0, 0.82, 0.9, 0, 0, 0, 0.18, 0.16, 0.24, W); Q(1, 0, 0.7, -0.75, -0.4, 0, 0, 0.26, 0.26, 0.8, FOX, 1.1); }
-    }
   }
   traffic(dt) {
     const G = this.game, b = this.b, g = this.g; for (const v of G.villages) {
@@ -147,7 +132,7 @@ export class Actors {
   }
   sky(dt, cx, cz, R, w, night, view) {
     const t = this.t, G = this.game, b = this.b, g = this.g, warm = night < 0.5;
-    if (w.rain < 0.3 && night < 0.6) for (const q of this.birds) { const a = q.a + t * q.s, x = cx + Math.cos(a) * q.r + Math.sin(t * 0.05) * R * 0.4, z = cz + Math.sin(a) * q.r, y = q.h + Math.sin(t + q.a) * 1.5, f = Math.sin(t * 9 + q.a * 5) * 0.55; if (!this.inside(x, z)) continue; const d = -a; b.box(x, y, z, 0.22, 0.2, 0.7, INK, d); for (const s of [-1, 1]) b.part(x, y, z, d, 1, s * 0.42, f * 0.32, 0, 0, 0, 0, 0.72, 0.07, 0.34, W); }
+    const flock = FLOCK[G.world.biome(Math.floor(cx), Math.floor(cz))] ?? FLOCK.other; if (w.rain < 0.3 && night < 0.6) for (const [n, q] of this.birds.entries()) { const a = q.a + t * q.s, x = cx + Math.cos(a) * q.r + Math.sin(t * 0.05) * R * 0.4, z = cz + Math.sin(a) * q.r, y = q.h + Math.sin(t + q.a) * 1.5, f = Math.sin(t * 9 + q.a * 5) * 0.55; if (!this.inside(x, z)) continue; const d = -a; b.box(x, y, z, 0.22, 0.2, 0.7, flock === FLOCK.other ? INK : flock[(n + 1) % flock.length], d); for (const s of [-1, 1]) b.part(x, y, z, d, 1, s * 0.42, f * 0.32, 0, 0, 0, 0, 0.72, 0.07, 0.34, flock[n % flock.length]); }
     if (G.season < 2 && night < 0.4 && w.rain < 0.2) for (let i = 0; i < 26; i++) { const x = cx + (hash2(i, 1, 3) - 0.5) * R * 1.4 + Math.sin(t * 0.7 + i) * 3, z = cz + (hash2(i, 2, 3) - 0.5) * R * 1.4 + Math.cos(t * 0.6 + i * 2) * 3; if (!this.inside(x, z)) continue; const y = G.world.groundAt(Math.floor(x), Math.floor(z)) + 2.4 + Math.sin(t * 2 + i) * 0.6, f = Math.abs(Math.sin(t * 12 + i)) * 0.25 + 0.06; for (const s of [-1, 1]) b.box(x + s * f * 0.6, y, z, f, 0.22, 0.24, CLOTH[7][i % 6]); }
     if (night > 0.5 && G.season < 3 && w.rain < 0.2) for (let i = 0; i < 90; i++) { const x = cx + (hash2(i, 4, 9) - 0.5) * R * 1.7 + Math.sin(t * 0.4 + i) * 2, z = cz + (hash2(i, 5, 9) - 0.5) * R * 1.7 + Math.cos(t * 0.5 + i) * 2, s = Math.max(0, Math.sin(t * 1.6 + i * 2.1)); if (s < 0.2 || !this.inside(x, z)) continue; g.box(x, G.world.groundAt(Math.floor(x), Math.floor(z)) + 2.2 + Math.sin(t * 0.8 + i), z, 0.17, 0.17, 0.17, FIREFLY, 0, 0, s * 1.8); }
     const fall = G.season === 2 ? [0xd9742a, 0xc23b22, 0xe0a030].map(K) : G.season === 0 ? [blockColor[B.BLOSSOM]] : null; if (fall && Math.random() < dt * (12 + w.wind * 50)) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * R * 0.9; this.puff(cx + Math.cos(a) * r, view.y + 14 + Math.random() * 6, cz + Math.sin(a) * r, 1, fall, { g: -0.7, up: -0.6, v: 1.5, wx: 1 + w.wind * 12, s: 0.24, life: 6 }); }
@@ -155,4 +140,5 @@ export class Actors {
       for (let i = 0; i < n; i++) { const sx = ((hash2(i, 7, 1) * 2 + t * (0.006 + w.wind * 0.05)) % 2) - 1, x = cx + sx * R * 1.05, z = cz + (hash2(i, 8, 1) * 2 - 1) * R * 0.98, e = clamp((R - Math.hypot(x - cx, z - cz)) / 14, 0, 1); if (e <= 0) continue; const s = (3.5 + hash2(i, 9, 1) * 4.5) * e * (0.35 + 0.65 * Math.max(far, w.cloud - 0.3)); for (let j = 0; j < 9; j++) { const a = hash2(i, j, 21), q = hash2(i, j, 22), h = hash2(i, j, 23); this.c.box(x + (a - 0.5) * s * 3.2, cy + i % 4 * 2 + h * s * 0.5, z + (q - 0.5) * s * 1.9, s * (0.6 + h * 0.6), s * 0.42, s * (0.5 + a * 0.5), CLOUD, 0, 0, dark * (0.93 + h * 0.1)); } }
   }
 }
-const DEER = K(0xa8703f), FOX = K(0xd9682a), K_YEL = K(0xf5c22e), FIREFLY = K(0xd8ff7a);
+const FLOCK = { other: [W], jungle: many(0xe5383b, 0x2b7de0, 0xffc02e, 0x2fae5a), savanna: many(0xff9fb5, 0xffffff), desert: many(0x7a5a40), badlands: many(0x7a4a34), snow: many(0xffffff, 0xd8dde4), maple: many(0x6a5a4c, 0xd8cbb8), lavender: many(0x5f8fe0, 0xffffff) };
+const DEER = K(0xa8703f), K_YEL = K(0xf5c22e), FIREFLY = K(0xd8ff7a);

@@ -20,3 +20,9 @@
 - The council always chooses from a list of valid options (`Village.options`). The built-in council and a language model use the same list, so a model can choose badly but cannot break the rules.
 - Disasters leave `scars`, which make related inventions cheaper. That is how a village learns.
 - Builders only pick sites that a road can reach, and abandon a site that nobody has worked on for four days. Without this a village could stall forever.
+
+## Land, animals and music
+- `World.gen` is the land recipe. Saves store it, so changing the recipe means adding a new number, never editing an old one. New blocks go last in `blocks.js` for the same reason.
+- Waterfalls are placed at most one per 160-block cell, wholly inside it. `node tools/landcheck.mjs` checks that none leak.
+- Animals are data in `src/render/animals.js`. They are drawn around the camera and are not part of the simulation or the save; only the journal is saved.
+- Music is composed in `src/audio.js`, unless there are files in `src/music`.

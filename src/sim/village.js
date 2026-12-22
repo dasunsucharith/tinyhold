@@ -1,6 +1,6 @@
 // One settlement: its people, buildings, stores, inventions and decisions.
 import { Rng, clamp } from '../core/noise.js';
-import { B, SOLID, DECO, OPAQUE } from '../world/blocks.js';
+import { B, SOLID, DECO, OPAQUE, isLog } from '../world/blocks.js';
 import { WL, FREE, BLOCKED, RESERVED } from '../world/world.js';
 import { AGES, TECHS, TECH, ROLES, HOME_CAP, ROAD, yearText } from './ages.js';
 import { blueprint } from './blueprints.js';
@@ -111,7 +111,7 @@ export class Village {
     for (let j = -1; j <= d; j++) for (let i = -1; i <= w; i++) {
       const g = W.groundAt(x + i, z + j), o = W.occAt(x + i, z + j);
       if (o === RESERVED || g <= WL) return null; if (g < lo) lo = g; if (g > hi) hi = g; if (hi - lo > max) return null;
-      if (o === BLOCKED) { const id = W.get(x + i, g + 1, z + j); if (id !== B.LOG && id !== B.BIRCH && id !== B.PINELOG && id !== B.CACTUS && id !== B.PLANK) return null; }
+      if (o === BLOCKED) { const id = W.get(x + i, g + 1, z + j); if (!isLog(id) && id !== B.PLANK) return null; }
       if (ROADSET.has(W.get(x + i, g, z + j))) return null;
     }
     return hi - lo;

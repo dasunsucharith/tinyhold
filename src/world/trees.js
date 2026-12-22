@@ -39,6 +39,23 @@ export function treeBlocks(type, variant) {
     for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let i = 0; i < 4; i++) m.set(`${x * i},${h + 1 - (i > 2 ? 1 : 0)},${z * i}`, B.PALM);
   } else if (type === 'cactus') {
     const h = r.int(3, 5); trunk(h, B.CACTUS); m.set(`1,${h - 1},0`, B.CACTUS); m.set(`-1,2,0`, B.CACTUS);
+  } else if (type === 'jungle') {
+    const h = r.int(12, 17);
+    for (let i = 0; i < 4; i++) { const a = i * 1.57 + r.next(); blob(m, r, Math.round(Math.cos(a) * 3), h - r.int(0, 3), Math.round(Math.sin(a) * 3), 2.9, 1.7, B.JLEAF, B.JLEAF2); }
+    blob(m, r, 0, h + 2, 0, 3.9, 2, B.JLEAF, B.JLEAF2); blob(m, r, r.int(-1, 1), h >> 1, r.int(-1, 1), 2, 1.3, B.JLEAF2, B.JLEAF); trunk(h, B.PINELOG);
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let y = 1; y <= r.int(1, 3); y++) m.set(`${x},${y},${z}`, B.PINELOG);
+    for (let i = 0; i < 6; i++) { const a = r.next() * 6.283, x = Math.round(Math.cos(a) * 3.6), z = Math.round(Math.sin(a) * 3.6); for (let y = 0; y < r.int(3, 6); y++) m.set(`${x},${h - 1 - y},${z}`, B.JLEAF2); }
+  } else if (type === 'acacia') {
+    const h = r.int(5, 7), sx = r.pick([-1, 1]), sz = r.pick([-1, 1]); trunk(h, B.LOG);
+    for (let i = 1; i <= 3; i++) { m.set(`${sx * i},${h - 2 + i},0`, B.LOG); m.set(`0,${h - 3 + i},${sz * i}`, B.LOG); }
+    blob(m, r, sx * 3, h + 2, 0, 3.4, 1.1, B.ACACIA, B.ACACIA); blob(m, r, 0, h + 1, sz * 3, 3, 1.1, B.ACACIA, B.ACACIA);
+  } else if (type === 'baobab') {
+    const h = r.int(8, 11); for (let y = 1; y <= h; y++) for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) if (y < h - 2 || !x || !z) m.set(`${x},${y},${z}`, B.LOG);
+    for (let i = 0; i < 6; i++) { const a = i * 1.047 + r.next() * 0.5; blob(m, r, Math.round(Math.cos(a) * 3.5), h + r.int(1, 2), Math.round(Math.sin(a) * 3.5), 1.9, 1.1, B.ACACIA, B.JLEAF2); }
+  } else if (type === 'maple') {
+    const h = r.int(5, 8); blob(m, r, 0, h + 1, 0, r.range(3, 3.8), r.range(2.6, 3.3), B.MAPLE, B.MAPLE2); blob(m, r, r.int(-2, 2), h, r.int(-2, 2), 2.5, 1.9, B.MAPLE2, B.MAPLE); trunk(h, B.LOG);
+  } else if (type === 'bamboo') {
+    const h = r.int(8, 13); trunk(h, B.BAMBOO); for (let y = 4; y <= h + 1; y += 2) { const [x, z] = r.pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); m.set(`${x},${y},${z}`, B.JLEAF2); } m.set(`0,${h + 1},0`, B.JLEAF2);
   } else { // sapling
     m.set('0,1,0', B.LOG); m.set('0,2,0', B.LEAF); m.set('0,3,0', B.LEAF2);
   }

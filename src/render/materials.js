@@ -93,18 +93,19 @@ export function waterMaterial(curtain = false) {
   m.customProgramCacheKey = () => 'water' + curtain;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aData; uniform float uTime,uWind; varying vec3 vWP; varying vec2 vWD; ${curtain ? 'attribute vec3 aN;' : ''}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aData; uniform float uTime,uWind; varying vec3 vWP; varying vec3 vWD; ${curtain ? 'attribute vec3 aN;' : ''}`)
       .replace('#include <beginnormal_vertex>', curtain ? 'vec3 objectNormal=aN;' : 'vec3 objectNormal=vec3(0,1,0);')
       .replace('#include <begin_vertex>', curtain ? 'vec3 transformed=position;' : 'vec3 transformed=position; {vec3 w=(modelMatrix*vec4(position,1.)).xyz; transformed.y+=16.*(.05+uWind*.10)*(sin(uTime*1.5+w.x*.6)+cos(uTime*1.2+w.z*.5+w.x*.2));}')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP=(modelMatrix*vec4(position,1.)).xyz; vWD=vec2(aData.x,aData.z/255.);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WORLD_U + NOISE + 'uniform vec3 uSky; varying vec3 vWP; varying vec2 vWD;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP=(modelMatrix*vec4(position,1.)).xyz; vWD=vec3(aData.x,aData.z/255.,aData.w);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WORLD_U + NOISE + 'uniform vec3 uSky; varying vec3 vWP; varying vec3 vWD;')
       .replace('#include <clipping_planes_fragment>', curtain ? '' : 'if(distance(floor(vWP.xz)+.5,uCenter)>uRadius) discard;')
       .replace('#include <color_fragment>', curtain ? 'diffuseColor=vec4(mix(vec3(.05,.27,.36),vec3(.62,.80,.90),uSnow*.7),.80);' : /* glsl */`
       { vec2 b=floor(vWP.xz); float d=smoothstep(.5,5.,vWD.x); vec3 w=mix(vec3(.17,.60,.62),vec3(.03,.25,.42),d); w*=.92+.16*h21(b+floor(uTime*1.3+h21(b)*8.));
         float r=vn(vWP.xz*.35+vec2(uTime*.35,-uTime*.2))*vn(vWP.xz*.6-vec2(uTime*.3)); float sp=step(.50,r)*step(.55,h21(floor(vWP.xz*2.)+floor(uTime*2.)));
         vec3 v=normalize(cameraPosition-vWP); float fr=pow(1.-max(v.y,0.),2.5); w=mix(w,uSky,fr*.75); w+=vec3(.5,.55,.5)*sp*(1.-uNight*.7);
         float foam=smoothstep(.35,1.,vWD.y+.35*sin(uTime*1.2+(vWP.x+vWP.z)*.9)*vWD.y)*step(.35,vn(floor(vWP.xz*3.)*.9+uTime*.2)); w=mix(w,vec3(.92,.98,1.),foam*.72);
-        float ice=smoothstep(.45,.95,uSnow+vWD.y*.2-.25*vn(b*.2)); w=mix(w,vec3(.72,.87,.95)*(.93+.1*h21(b)),ice*.9); diffuseColor=vec4(w,mix(mix(.62,.93,d),.96,ice)); }`)
+        float ice=smoothstep(.45,.95,uSnow+vWD.y*.2-.25*vn(b*.2)); w=mix(w,vec3(.72,.87,.95)*(.93+.1*h21(b)),ice*.9); diffuseColor=vec4(w,mix(mix(.62,.93,d),.96,ice));
+        if(vWD.z>.5){ float col=floor((vWP.x+vWP.z)*4.); float st=vn(vec2(col*.9,floor(vWP.y*3.)*.33+uTime*(3.2+h21(vec2(col,1.))))); vec3 fc=mix(vec3(.30,.70,.82),vec3(.93,.98,1.),smoothstep(.38,.72,st)); fc=mix(fc,vec3(1.),vWD.y*.7); fc=mix(fc,vec3(.75,.89,.97),smoothstep(.5,.9,uSnow)*.6); diffuseColor=vec4(fc,.93); } }`)
       .replace('#include <emissivemap_fragment>', curtain ? '' : 'totalEmissiveRadiance+=diffuseColor.rgb*uFlash*.5;');
   };
   return m;

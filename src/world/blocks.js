@@ -9,7 +9,7 @@ function def(name, hex, kind = 0, o = {}) {
 }
 const deco = { opaque: false, solid: false, deco: true, hard: 0.1 };
 def('AIR', 0, 0, { opaque: false, solid: false });
-def('GRASS', 0x86b05c, 1); def('GRASS2', 0x6a9a55, 1); def('GRASSDRY', 0xb5b45a, 1); def('SNOWGRASS', 0xeaf2f7);
+def('GRASS', 0x86b05c, 1); def('GRASS2', 0x6a9a55, 1); def('GRASSDRY', 0xb5b45a, 1); def('SNOWGRASS', 0xcddae6);
 def('DIRT', 0x8a6242); def('STONE', 0x8f9399, 0, { hard: 3 }); def('DEEP', 0x5d626d, 0, { hard: 4 });
 def('SAND', 0xe8d6a0); def('SANDSTONE', 0xd9bd84, 0, { hard: 2 }); def('GRAVEL', 0xa39c93); def('CLAY', 0xb5785a);
 def('MOSS', 0x6d9050, 0, { hard: 2 }); def('ORE', 0xc98a58, 0, { hard: 4 }); def('SNOW', 0xf6fafd);
@@ -34,9 +34,15 @@ def('FLOWERB', 0x6f7ff0, 5, deco); def('FLOWERW', 0xffffff, 5, deco); def('FLOWE
 def('REED', 0xa3a85a, 5, deco); def('SHROOM', 0xd85a45, 0, deco); def('PEBBLE', 0x9da0a3, 0, deco); def('LILY', 0x4fa65a, 0, deco);
 def('CROP1', 0x9acb57, 5, deco); def('CROP2', 0x7fb544, 5, deco); def('CROP3', 0xe8bd45, 5, deco);
 def('POST', 0x6a4b33, 0, deco); def('LAMPPOST', 0x3d4148, 0, deco); def('DEADTUFT', 0xc0a45c, 5, deco);
+// Added after 0.1.0. New blocks always go last, so ids in old saves keep their meaning.
+def('JLEAF', 0x2f8a45, 3, { hard: 0.3 }); def('JLEAF2', 0x58a83c, 3, { hard: 0.3 }); def('ACACIA', 0x9aa83e, 3, { hard: 0.3 });
+def('MAPLE', 0xe0582b, 3, { hard: 0.3 }); def('MAPLE2', 0xf09a35, 3, { hard: 0.3 }); def('BAMBOO', 0x9cba4a, 0, { hard: 0.8 });
+def('REDSAND', 0xd98850); def('REDROCK', 0xc0603a, 0, { hard: 2 }); def('REDROCK2', 0xdd9a5e, 0, { hard: 2 }); def('REDROCK3', 0x96473a, 0, { hard: 2 });
+def('LAVENDER', 0x9a78e0, 5, deco); def('SUNFLOWER', 0xffc02e, 5, deco); def('TALLGRASS', 0xd8bd62, 5, deco); def('ORCHID', 0xff6fa8, 5, deco);
+def('FALLS', 0xbfeaf5, 0, { opaque: false, solid: false });
 export const BLOCKS = defs;
 export { B };
 export const OPAQUE = new Uint8Array(256), SOLID = new Uint8Array(256), DECO = new Uint8Array(256);
 for (const d of defs) { OPAQUE[d.id] = +d.opaque; SOLID[d.id] = +d.solid; DECO[d.id] = +d.deco; }
 export const isLeaf = (id) => { const k = defs[id].kind; return (k === 2 || k === 3 || k === 7) && id !== B.BUSH; };
-export const isLog = (id) => id === B.LOG || id === B.BIRCH || id === B.PINELOG || id === B.CACTUS;
+export const isLog = (id) => id === B.LOG || id === B.BIRCH || id === B.PINELOG || id === B.CACTUS || id === B.BAMBOO;

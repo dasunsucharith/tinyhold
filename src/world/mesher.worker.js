@@ -36,6 +36,10 @@ function decoBoxes(buf, id, x, y, z, wx, wz) {
     case B.TUFT: case B.TUFT2: case B.DEADTUFT:
       box(buf, x, y, z, 1 + a, 0, 2 + b, 2, 7 + c, 2, id, 1); box(buf, x, y, z, 8 + (b >> 1), 0, 4 + (a >> 1), 2, 5 + (a >> 1), 2, id, 1); box(buf, x, y, z, 4 + (c >> 1), 0, 10 + (a >> 2), 2, 6 + (b >> 1), 2, id, 1); break;
     case B.FERN: box(buf, x, y, z, 2, 3 + (a >> 1), 6, 12, 2, 3, id, 1); box(buf, x, y, z, 6, 5, 2, 3, 2, 12, id, 1); box(buf, x, y, z, 7, 0, 7, 2, 6, 2, id, 0); break;
+    case B.TALLGRASS: for (let i = 0; i < 4; i++) box(buf, x, y, z, 1 + (i & 1) * 7 + (a >> 1), 0, 1 + (i >> 1) * 7 + (b >> 1), 2, 9 + ((r >> i * 2) & 7), 2, id, 1); break;
+    case B.LAVENDER: for (let i = 0; i < 2; i++) { const X = 2 + i * 7 + (a >> 2), Z = 2 + ((r >> i * 3) & 7), hh = 4 + ((r >> i * 2) & 3); box(buf, x, y, z, X, 0, Z, 1, hh, 1, B.TUFT2, 0); box(buf, x, y, z, X - 1, hh, Z - 1, 4, 7, 4, id, 1); } break;
+    case B.SUNFLOWER: { const hh = 11 + (c >> 1); box(buf, x, y, z, 7, 0, 7, 2, hh, 2, B.TUFT2, 0); box(buf, x, y, z, 3, hh - 1, 6, 10, 9, 3, id, 1); box(buf, x, y, z, 6, hh + 2, 9, 4, 4, 1, B.PLANKD, 1); box(buf, x, y, z, 9, 5, 6, 4, 2, 3, B.TUFT2, 1); break; }
+    case B.ORCHID: box(buf, x, y, z, 7, 0, 7, 2, 9, 2, B.TUFT2, 0); box(buf, x, y, z, 4, 8, 6, 8, 5, 4, id, 1); box(buf, x, y, z, 6, 7, 4, 4, 7, 8, id, 1); break;
     case B.FLOWERR: case B.FLOWERY: case B.FLOWERB: case B.FLOWERW: case B.FLOWERP:
       box(buf, x, y, z, 3 + a, 0, 4 + b, 2, 7 + (c >> 1), 2, B.TUFT, 0); box(buf, x, y, z, 1 + a, 7 + (c >> 1), 2 + b, 6, 4, 6, id, 1);
       if (r & 512) { box(buf, x, y, z, 11 - (a >> 1), 0, 11 - b, 2, 5, 2, B.TUFT, 0); box(buf, x, y, z, 10 - (a >> 1), 5, 10 - b, 4, 3, 4, id, 1); } break;
@@ -89,7 +93,13 @@ self.onmessage = ({ data: m }) => {
   }
   for (let y = 0; y < top; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const p = O + y * SY + z * SZ + x, id = vox[p];
-    if (id === B.WATER) {
+    if (id === B.FALLS) { // falling water: only the sides you can see, plus the lip on top
+      for (const [n, nx, nz, x0, z0, x1, z1] of [[p + SX, 1, 0, 1, 1, 1, 0], [p - SX, 0, 0, 0, 0, 0, 1], [p + SZ, 4, 0, 0, 1, 1, 1], [p - SZ, 5, 0, 1, 0, 0, 0]]) {
+        if (vox[n] === B.WATER || vox[n] === B.FALLS || op(n)) continue; const f = vox[p - SY] === B.WATER ? 255 : 0;
+        water.v((x + x0) * S, y * S, (z + z0) * S, 2, 2, f, 1); water.v((x + x1) * S, y * S, (z + z1) * S, 2, 2, f, 1); water.v((x + x1) * S, y * S + 16, (z + z1) * S, 2, 2, 0, 1); water.v((x + x0) * S, y * S + 16, (z + z0) * S, 2, 2, 0, 1);
+      }
+      if (vox[p + SY] !== B.FALLS) for (const [a, b] of [[0, 0], [0, 1], [1, 1], [1, 0]]) water.v((x + a) * S, y * S + 14, (z + b) * S, 2, 2, 255, 0);
+    } else if (id === B.WATER) {
       if (vox[p + SY] === B.WATER || op(p + SY)) continue;
       let dep = 1; while (dep < 8 && vox[p - dep * SY] === B.WATER) dep++;
       // foam flags: which corners touch land

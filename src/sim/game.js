@@ -16,7 +16,7 @@ export class Game {
     this.world = load ? World.load(load.world) : new World(seed);
     this.time = this.DAY * 0.3; this.season = 0; this.seasonT = 0; this.events = []; this.fires = []; this.disasters = []; this.chronicle = [];
     this.weather = { rain: 0, wind: 0.15, cloud: 0.15, cold: 0, heat: 0, quake: 0 }; this.rainFor = 0; this.nextRain = this.DAY * 1.2;
-    this.trouble = 'natural'; this.mindEvery = 45; this.askMind = null; this.villages = []; this.rng = new Rng((seed || 1) * 7 + 3); this.tick = 0; this.lockSeason = false;
+    this.trouble = 'calm'; this.seen = { a: {}, l: {} }; this.mindEvery = 45; this.askMind = null; this.villages = []; this.rng = new Rng((seed || 1) * 7 + 3); this.tick = 0; this.lockSeason = false;
     if (load) this.restore(load); else this.settle(seed);
   }
   get day() { return this.time / this.DAY; }
@@ -125,6 +125,6 @@ export class Game {
   }
   welcome() { const v = this.home; v.arrive(3); }
 
-  save() { const o = { world: this.world.save(), villages: this.villages.map((v) => v.save()) }; for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'nextRain', 'player']) o[k] = this[k]; return structuredClone(o); }
-  restore(d) { for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'nextRain', 'player']) if (d[k] !== undefined) this[k] = d[k]; this.villages = d.villages.map((v) => Village.load(this, v)); for (const v of this.villages) for (const b of v.buildings) if (b.fire) { b.fire = 0; b.hurt = true; } }
+  save() { const o = { world: this.world.save(), villages: this.villages.map((v) => v.save()) }; for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'nextRain', 'player', 'seen']) o[k] = this[k]; return structuredClone(o); }
+  restore(d) { for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'nextRain', 'player', 'seen']) if (d[k] !== undefined) this[k] = d[k]; this.villages = d.villages.map((v) => Village.load(this, v)); for (const v of this.villages) for (const b of v.buildings) if (b.fire) { b.fire = 0; b.hurt = true; } }
 }
