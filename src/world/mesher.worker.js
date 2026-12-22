@@ -76,6 +76,8 @@ function plant(buf, id, x, y, z, wx, wz) {
 }
 self.onmessage = ({ data: m }) => {
   const { vox, maxY, ox, oz, gnd, srf, hard, lod } = m, solid = new Buf(), deco = new Buf(), water = new Buf(), leaf = new Buf();
+  // depth in 1/16 blocks, averaged over the four cells that meet at a corner, so the bed slopes away smoothly
+  const deep1 = (i) => { if (vox[i] !== B.WATER) return vox[i] === B.FALLS ? 2 : 0; let d = 1; while (d < 8 && vox[i - d * SY] === B.WATER) d++; return d; }, deepAt = (p, a, b) => { const i = p + (a - 1) * SX + (b - 1) * SZ; return Math.round((deep1(i) + deep1(i + SX) + deep1(i + SZ) + deep1(i + SX + SZ)) * 4); };
   const top = maxY + 1, O = SZ + SX, N = lod ? 2 : 4, U = S / N, MW = P * N, gi = (x, z) => (z + 2) * G + x + 2; // cell coordinates run from -2 to 33
   const hAt = (x, z) => gnd[gi(x, z)] + 1, hardAt = (x, z) => hard[gi(x, z)];
   // ---- what shape each block takes: 1 full cube, 2 leaves, 3 round post, 4 roof, 5 window
@@ -102,7 +104,7 @@ self.onmessage = ({ data: m }) => {
       const u = (i + 0.5) / N, v = (j + 0.5) / N, k = ((z + 1) * N + j) * MW + (x + 1) * N + i; let y = ((cs[0] * (1 - u) + cs[1] * u) * (1 - v) + (cs[2] * (1 - u) + cs[3] * u) * v) * S; Q[k] = y;
       if (rough) { const wx = (ox + x) * N + i, wz = (oz + z) * N + j, f = 8 / N; y += ((h3(Math.floor(wx * f / 3), 7, Math.floor(wz * f / 3)) & 255) / 255 - 0.5) * rough * 1.3 + ((h3(wx, 5, wz) & 255) / 255 - 0.5) * rough * 0.5; }
       const ej = (d, t) => { if (t > 0 && d < 2) { const q = h3((ox + x) * N + i, 11, (oz + z) * N + j) & 255; y -= Math.min(t, 3) * (d ? 2.5 : 7) * (q / 255); } }; ej(i, e[0]); ej(N - 1 - i, e[1]); ej(j, e[2]); ej(N - 1 - j, e[3]);
-      let gid = id; if (!hd && !road && !wet) { const wx = ox + x + u, wz = oz + z + v, qx = Math.floor(x + u + (wob(wx, wz, 21) - 0.5) * 2.6), qz = Math.floor(z + v + (wob(wx, wz, 87) - 0.5) * 2.6); if (Math.abs(hAt(qx, qz) - h) <= 1 && !hardAt(qx, qz)) { const n = srf[gi(qx, qz)]; if (SOFT[n]) gid = n; } }
+      let gid = id; if (!hd && !road) { const wx = ox + x + u, wz = oz + z + v, qx = Math.floor(x + u + (wob(wx, wz, 21) - 0.5) * 2.6), qz = Math.floor(z + v + (wob(wx, wz, 87) - 0.5) * 2.6); if (Math.abs(hAt(qx, qz) - h) <= 1 && !hardAt(qx, qz)) { const n = srf[gi(qx, qz)]; if (SOFT[n]) gid = n; } }
       MH[k] = hd ? h * S : Math.round(y / 2) * 2; MI[k] = hd ? 0 : gid;
     }
   }
@@ -173,19 +175,19 @@ self.onmessage = ({ data: m }) => {
       for (const [dir, n, , , a, u, v, sign] of AX) { if (dir === 3 || dir === 2 || kind[p + n] === 1 || kind[p + n] === 5) continue; const b = [X, Y, Z]; b[a] += sign > 0 ? S - 3 : 3; quad(solid, dir, u, v, sign, b, S, S, id, FULL, 0); if (!lod && kind[p - SY] === 1) { if (a === 0) box(solid, 0, 0, 0, X + (sign > 0 ? S - 3 : -1.5), Y - 0.5, Z - 1, 4.5, 1.6, S + 2, B.CLOTH); else box(solid, 0, 0, 0, X - 1, Y - 0.5, Z + (sign > 0 ? S - 3 : -1.5), S + 2, 1.6, 4.5, B.CLOTH); } }
     } else if (id === B.FALLS) { // falling water: only the sides you can see, plus the lip on top
       for (const [n, x0, z0, x1, z1] of [[p + SX, 1, 1, 1, 0], [p - SX, 0, 0, 0, 1], [p + SZ, 0, 1, 1, 1], [p - SZ, 1, 0, 0, 0]]) {
-        if (vox[n] === B.WATER || vox[n] === B.FALLS || full(n)) continue; const f = vox[p - SY] === B.WATER ? 255 : 0; water.v((x + x0) * S, Y, (z + z0) * S, 2, 2, f, 1); water.v((x + x1) * S, Y, (z + z1) * S, 2, 2, f, 1); water.v((x + x1) * S, Y + 16, (z + z1) * S, 2, 2, 0, 1); water.v((x + x0) * S, Y + 16, (z + z0) * S, 2, 2, 0, 1);
+        if (vox[n] === B.WATER || vox[n] === B.FALLS || full(n)) continue; const f = vox[p - SY] === B.WATER ? 255 : 0; water.v((x + x0) * S, Y, (z + z0) * S, 32, 2, f, 1); water.v((x + x1) * S, Y, (z + z1) * S, 32, 2, f, 1); water.v((x + x1) * S, Y + 16, (z + z1) * S, 32, 2, 0, 1); water.v((x + x0) * S, Y + 16, (z + z0) * S, 32, 2, 0, 1);
       }
-      if (vox[p + SY] !== B.FALLS) for (const [a, b] of [[0, 0], [0, 1], [1, 1], [1, 0]]) water.v((x + a) * S, Y + 14, (z + b) * S, 2, 2, 255, 0);
+      if (vox[p + SY] !== B.FALLS) for (const [a, b] of [[0, 0], [0, 1], [1, 1], [1, 0]]) water.v((x + a) * S, Y + 14, (z + b) * S, 32, 2, 255, 0);
     } else if (id === B.WATER) {
-      if (vox[p + SY] === B.WATER || full(p + SY)) continue; let dep = 1; while (dep < 8 && vox[p - dep * SY] === B.WATER) dep++;
-      const L = (i) => (vox[i] !== B.WATER && full(i) ? 1 : 0), w = L(p - 1), e = L(p + 1), s = L(p - SZ), n = L(p + SZ), f = [w | s | L(p - 1 - SZ), w | n | L(p - 1 + SZ), e | n | L(p + 1 + SZ), e | s | L(p + 1 - SZ)], cx = [0, 0, 1, 1], cz = [0, 1, 1, 0];
-      for (let k = 0; k < 4; k++) water.v((x + cx[k]) * S, Y + 13, (z + cz[k]) * S, dep, 2, f[k] ? 255 : 0, 0);
+      if (vox[p + SY] === B.WATER || full(p + SY)) continue;
+      const L = (i) => (vox[i] === B.FALLS || (vox[i] !== B.WATER && full(i)) ? 1 : 0), w = L(p - 1), e = L(p + 1), s = L(p - SZ), n = L(p + SZ), f = [w | s | L(p - 1 - SZ), w | n | L(p - 1 + SZ), e | n | L(p + 1 + SZ), e | s | L(p + 1 - SZ)], cx = [0, 0, 1, 1], cz = [0, 1, 1, 0];
+      for (let k = 0; k < 4; k++) water.v((x + cx[k]) * S, Y + 13, (z + cz[k]) * S, deepAt(p, cx[k], cz[k]), 2, f[k] ? 255 : 0, 0);
     } else if (DECO[id]) { const g = gi(x, z), mk = ((z + 1) * N + (N >> 1)) * MW + (x + 1) * N + (N >> 1); OY = y === gnd[g] + 1 && !hard[g] ? MH[mk] - Y - 1 : 0; plant(deco, id, x, y, z, ox + x, oz + z); OY = 0; }
   }
   // water laps over the first bit of shore, so the edge follows the land and not the grid; grass fills every bare green cell
   for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const g = gnd[gi(x, z)], id = srf[gi(x, z)], p = O + g * SY + z * SZ + x; if (hard[gi(x, z)]) continue;
-    if (vox[p + SY] !== B.WATER) for (const y of [g + 1, g, g - 1]) { const q = O + y * SY + z * SZ + x; let wet = 0; for (const n of [SX, -SX, SZ, -SZ, SX + SZ, SX - SZ, SZ - SX, -SX - SZ]) if (vox[q + n] === B.WATER && vox[q + n + SY] !== B.WATER) wet = 1; if (!wet) continue; for (const [a, b] of [[0, 0], [0, 1], [1, 1], [1, 0]]) water.v((x + a) * S, y * S + 13, (z + b) * S, 1, 2, 200, 0); break; }
+    if (vox[p + SY] !== B.WATER) for (const y of [g + 1, g, g - 1]) { const q = O + y * SY + z * SZ + x; let wet = 0; for (const n of [SX, -SX, SZ, -SZ, SX + SZ, SX - SZ, SZ - SX, -SX - SZ]) if (vox[q + n] === B.WATER && vox[q + n + SY] !== B.WATER) wet = 1; if (!wet) continue; for (const [a, b] of [[0, 0], [0, 1], [1, 1], [1, 0]]) water.v((x + a) * S, y * S + 13, (z + b) * S, deepAt(q, a, b), 2, 255, 0); break; }
     if (GRASSY[id] && (vox[p + SY] === 0 || DECO[vox[p + SY]])) { seed = h3(ox + x, 3, oz + z) | 1; const n = lod ? 3 : 8; for (let i = 0; i < n; i++) { const a = rnd() * 16, b = rnd() * 16, k = ((z + 1) * N + ((b / U) | 0)) * MW + (x + 1) * N + ((a / U) | 0); blade(deco, x * S + a, MH[k] - 0.5, z * S + b, (lod ? 6 : 4.6) * (0.7 + rnd() * 0.8), lod ? 2.4 : 1.3, 3 * rnd() + 1, rnd() * 6.283, id, 0, 6); } }
   }
   const r = { key: m.key, lod, solid: solid.out(), deco: deco.out(), water: water.out(), leaf: leaf.out() };

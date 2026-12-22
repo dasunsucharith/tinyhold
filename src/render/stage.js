@@ -7,9 +7,10 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { U, NOISE } from './materials.js';
 import { BASE } from './terrain.js';
+import { WL } from '../world/world.js';
 import { clamp, lerp, smooth } from '../core/noise.js';
 
-export const QUALITY = { low: { px: 1, shadow: 2048, aa: 0, maxR: 96, bloom: false, blur: 0.6, deco: 45 }, medium: { px: 1.25, shadow: 3072, aa: 4, maxR: 128, bloom: true, blur: 1, deco: 75 }, high: { px: 1.75, shadow: 4096, aa: 4, maxR: 168, bloom: true, blur: 1, deco: 110 } };
+export const QUALITY = { low: { mirror: 0, px: 1, shadow: 2048, aa: 0, maxR: 96, bloom: false, blur: 0.6, deco: 45 }, medium: { mirror: 0.3, px: 1.25, shadow: 3072, aa: 4, maxR: 128, bloom: true, blur: 1, deco: 75 }, high: { mirror: 0.42, px: 1.75, shadow: 4096, aa: 4, maxR: 168, bloom: true, blur: 1, deco: 110 } };
 const Lens = {
   uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2() }, uBlur: { value: 1 }, uFlash: U.uFlash, uFade: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -55,7 +56,16 @@ export class Stage {
     this.sun.color.copy(m(3)); this.sun.intensity = n(4) * (1 - gloom * 0.72) + flash * 4; this.hemi.color.copy(m(5)); this.hemi.groundColor.set(0x9a8560).multiplyScalar(0.75); this.hemi.intensity = 1.35 * n(6) * (1 - gloom * 0.18) + flash * 1.5;
     const c = this.sun.shadow.camera, R = Math.max(40, r + 8), texel = 2 * R / this.q.shadow; if (c.right !== R) { c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 520; c.updateProjectionMatrix(); }
     const sx = Math.round(x / texel) * texel, sz = Math.round(z / texel) * texel; this.sun.target.position.set(sx, y, sz); this.sun.position.set(sx + d.x * 260, y + d.y * 260, sz + d.z * 260);
-    this.base.position.set(x, 0, z); this.base.scale.set(r, 1, r); U.uNight.value = 1 - smooth(5.2, 7, hour) + smooth(18, 19.8, hour);
+    this.base.position.set(x, 0, z); this.base.scale.set(r, 1, r); U.uNight.value = 1 - smooth(5.2, 7, hour) + smooth(18, 19.8, hour); U.uSun.value.copy(d); U.uSunC.value.copy(this.sun.color).multiplyScalar(this.sun.intensity);
+  }
+  // What the water mirrors: the land and trees seen from below its surface, small and every other frame.
+  reflect(terrain) {
+    const cam = this.camera, y = WL + 0.82, on = this.q.mirror > 0 && cam.position.y > y + 1; U.uMirOn.value = on ? 1 : 0; if (!on || this.f % 2 === 0) return;
+    const w = Math.round(innerWidth * this.q.mirror * 1.4), h = Math.round(innerHeight * this.q.mirror * 1.4); this.rt ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
+    const v = (this.vcam ??= new THREE.PerspectiveCamera()), dir = cam.getWorldDirection(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); v.position.set(cam.position.x, 2 * y - cam.position.y, cam.position.z); v.up.set(up.x, -up.y, up.z); v.lookAt(v.position.x + dir.x, v.position.y - dir.y, v.position.z + dir.z); v.updateMatrixWorld(); v.projectionMatrix.copy(cam.projectionMatrix); v.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+    const hid = [], hide = (o) => { if (o.visible) { o.visible = false; hid.push(o); } }; for (const o of this.scene.children) if (o !== terrain.group && !o.isLight) hide(o); for (const o of terrain.group.children) if (o.material === terrain.mats.water || !o.castShadow) hide(o);
+    const R = this.renderer, a0 = R.getClearAlpha(), c0 = R.getClearColor(new THREE.Color()), fog = this.scene.fog; U.uPlane.value = y - 0.15; const cut = U.uCut.value.w; U.uCut.value.w = 0; R.setClearColor(0, 0); R.setRenderTarget(this.rt); R.clear(); R.render(this.scene, v); R.setRenderTarget(null); R.setClearColor(c0, a0); U.uPlane.value = 0; U.uCut.value.w = cut; for (const o of hid) o.visible = true;
+    U.uMirr.value = this.rt.texture; U.uMirM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
   }
   render() { this.f = (this.f || 0) + 1; if (this.f % 2 === 0 || this.f < 5) this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
 }

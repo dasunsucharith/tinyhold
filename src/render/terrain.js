@@ -59,7 +59,14 @@ export class Terrain {
     c.dirty = false; c.busy = true; this.inflight++; const w = this.workers.reduce((a, b) => (b.busy < a.busy ? b : a)); w.busy++;
     w.postMessage({ key: c.cx + ',' + c.cz, vox: out, maxY, ox: X, oz: Z, gnd, srf, hard, lod: this.lod }, [out.buffer]);
   }
+  // A lone tree, built exactly as it stood, for the physics to swing over.
+  topple(t, blocks, done) {
+    let hi = 0; for (const b of blocks) hi = Math.max(hi, b[1]); const maxY = Math.min(H - 3, t.y + hi + 1), vox = new Uint8Array(P * P * (maxY + 3)); for (const [x, y, z, id] of blocks) { const Y = t.y + y, X = x + 17, Z = z + 17; if (Y <= maxY && X > 0 && X < 33 && Z > 0 && Z < 33) vox[(Y * P + Z) * P + X] = id; }
+    const key = 'tree' + (this.job = (this.job ?? 0) + 1); (this.jobs ??= new Map()).set(key, done); this.inflight++; const w = this.workers.reduce((a, b) => (b.busy < a.busy ? b : a)); w.busy++; w.postMessage({ key, vox, maxY, ox: t.x - 16, oz: t.z - 16, gnd: new Uint8Array(1296).fill(t.y), srf: new Uint8Array(1296), hard: new Uint8Array(1296), lod: this.lod }, [vox.buffer]);
+  }
+  meshOf(d, mat) { const g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(d.pos, 4); g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('aNq', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('aData', new THREE.BufferAttribute(d.dat, 4)); g.setIndex(index); g.setDrawRange(0, Math.min(MAXQ, d.n / 4) * 6); return new THREE.Mesh(g, mat); }
   receive(m) {
+    const job = this.jobs?.get(m.key); if (job) { this.jobs.delete(m.key); job(m); return; }
     const c = this.active.get(m.key); if (!c) return; c.busy = false; const fresh = !c.dirty; this.drop(c); c.dirty = !fresh; c.mesh = {}; c.shown = this.want.has(m.key);
     for (const k of KINDS) {
       const d = m[k]; if (!d.n) continue; const g = new THREE.BufferGeometry(); const ib = new THREE.InterleavedBuffer(d.pos, 4); g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('aNq', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('aData', new THREE.BufferAttribute(d.dat, 4)); g.setIndex(index); g.setDrawRange(0, Math.min(MAXQ, d.n / 4) * 6);
@@ -77,7 +84,7 @@ export class Terrain {
       const c = W.peek(x >> 5, z >> 5); if (!c) return; const g = W.groundAt(x, z), id = W.get(x, g, z), x0 = nx > 0 ? x + 1 : x, z0 = nz > 0 ? z + 1 : z, x1 = nx ? x0 : x + 1, z1 = nz ? z0 : z + 1;
       const cy = (a, b) => corner(hAt, hardAt, x, z, a, b) + 0.1, t0 = cy(nx > 0 ? 1 : 0, nz > 0 ? 1 : 0), t1 = cy(nx ? (nx > 0 ? 1 : 0) : 1, nz ? (nz > 0 ? 1 : 0) : 1);
       const q = (p, n, d, a, b, da, b1 = b) => { p.push(x0, a, z0, x1, a, z1, x1, b1, z1, x0, b, z0); for (let i = 0; i < 4; i++) { n.push(nx, 0, nz); d.push(...da); } };
-      q(pos, nor, dat, BASE, t0, [id, g, 0, 0], t1); if (g < WL && W.get(x, WL, z) === B.WATER) q(wp, wn, wd, g - 0.6, WL + 0.82, [0, 0, 0, 0]);
+      q(pos, nor, dat, BASE, t0, [id, g, 0, 0], t1); if (g < WL && W.get(x, WL, z) === B.WATER) q(wp, wn, wd, g - 0.6, WL + 0.82, [(WL - g) * 16, 0, 0, 0]);
     };
     for (let j = -this.r - 1; j <= this.r + 1; j++) { const h = Math.floor(Math.sqrt(Math.max(-1, R * R - j * j))); if (!(h >= 0)) continue; face(this.cx + h, this.cz + j, 1, 0); face(this.cx - h, this.cz + j, -1, 0); face(this.cx + j, this.cz + h, 0, 1); face(this.cx + j, this.cz - h, 0, -1); }
     const put = (m, p, n, d) => { m.geometry.index = null; m.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aN', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aData', new THREE.Float32BufferAttribute(d, 4)); g.setIndex(index); g.setDrawRange(0, p.length / 12 * 6); m.geometry = g; m.visible = p.length > 0; };

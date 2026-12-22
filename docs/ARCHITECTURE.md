@@ -35,3 +35,9 @@ The simulation, saves and building plans still use whole blocks. Only `src/world
 - Waterfalls are placed at most one per 160-block cell, wholly inside it. `node tools/landcheck.mjs` checks that none leak.
 - Animals are data in `src/render/animals.js`. They are drawn around the camera and are not part of the simulation or the save; only the journal is saved.
 - Music is composed in `src/audio.js`, unless there are files in `src/music`.
+
+## Water, clouds and falling things
+
+- `waterMaterial` layers three moving samples of one baked ripple texture. `Stage.reflect` draws the land from below the surface into a small target every other frame; low quality skips it.
+- `cloudCov` is the single map of the clouds. The cloud layer, its shadows and its reflections all read it, so they always agree. The layer is marched in 18 steps inside the visible disc.
+- `src/render/physics.js` is for show only and never feeds back into the simulation. Bodies are capped at 460 and sleep once still; ten trees can fall at once. A falling tree is built by the same mesh worker as the standing one, and turned by its own matrix while its colours stay put.

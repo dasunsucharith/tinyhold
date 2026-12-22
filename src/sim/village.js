@@ -119,7 +119,7 @@ export class Village {
     const W = this.w, r = this.rng; let n = 0; for (const t of W.treesNear(this.x, this.z, 70)) if (t.alive && ++n > 90) return;
     for (let i = 0, put = 0; i < 14 && put < 2; i++) { const x = old.x + r.int(-9, 9), z = old.z + r.int(-9, 9), g = W.groundAt(x, z); if (Math.hypot(x - this.x, z - this.z) < 22 || g <= WL + 1 || W.occAt(x, z)) continue; let near = false; for (const t of W.treesNear(x, z, 3)) near = true; if (near) continue; W.plantTree(x, z, old.type, true, r.int(0, 9)); put++; }
   }
-  clearTrees(x, z, r) { for (const t of [...this.w.treesNear(x, z, r)]) if (t.alive) { this.w.fellTree(t); this.wood += 3; } }
+  clearTrees(x, z, r) { for (const t of [...this.w.treesNear(x, z, r)]) if (t.alive) { this.game.fell(t, t.x - x, t.z - z); this.wood += 3; } }
   siteOk(x, z, w, d, max = 4) {
     let lo = 99, hi = 0; const W = this.w;
     for (let j = -1; j <= d; j++) for (let i = -1; i <= w; i++) {
@@ -152,7 +152,7 @@ export class Village {
     const c = this.costOf(role); this.wood -= c.wood; this.stone -= c.stone;
     const W = this.w, hs = []; for (let j = 0; j < s.d; j++) for (let i = 0; i < s.w; i++) hs.push(W.groundAt(s.x + i, s.z + j)); hs.sort((a, b) => a - b);
     const y = Math.max(WL + 1, hs[hs.length >> 1]);
-    for (const t of [...W.treesNear(s.x + (s.w >> 1), s.z + (s.d >> 1), Math.max(s.w, s.d))]) if (t.alive && t.x >= s.x - 4 && t.z >= s.z - 4 && t.x < s.x + s.w + 4 && t.z < s.z + s.d + 4) { W.fellTree(t); this.wood += 3; }
+    for (const t of [...W.treesNear(s.x + (s.w >> 1), s.z + (s.d >> 1), Math.max(s.w, s.d))]) if (t.alive && t.x >= s.x - 4 && t.z >= s.z - 4 && t.x < s.x + s.w + 4 && t.z < s.z + s.d + 4) { this.game.fell(t, t.x - s.x - s.w / 2, t.z - s.z - s.d / 2); this.wood += 3; }
     for (let j = -1; j <= s.d; j++) for (let i = -1; i <= s.w; i++) { const inn = i >= 0 && j >= 0 && i < s.w && j < s.d, g = W.groundAt(s.x + i, s.z + j); W.setColumn(s.x + i, s.z + j, inn ? y : clamp(g, y - 1, y + 1)); if (inn) W.set(s.x + i, y + 1, s.z + j, 0); }
     const b = { id: this.nextId++, role, age: this.age, wage: role === 'wonder' ? this.age : -1, seed: this.rng.int(1, 9), x: s.x, z: s.z, y, rot: s.rot, w: s.w, d: s.d, done: false, first: true, grow: 0, stage: 0, fire: 0, prev: null };
     this.buildings.push(b); this.plan(b); this.reserve(b);
@@ -387,7 +387,7 @@ export class Village {
     const t = p.task, r = this.rng, G = this.game, W = this.w; p.task = null; if (!t) return;
     switch (t.k) {
       case 'drop': this.drop(p); break;
-      case 'chop': { let tr = null; for (const q of W.treesNear(t.tree[0], t.tree[1], 0)) tr = q; if (tr?.alive) { G.emit({ t: 'fell', x: tr.x, y: tr.y, z: tr.z, type: tr.type }); W.fellTree(tr); p.carry = { k: 'wood', n: 7 * this.fx.wood }; this.replant(tr); } break; }
+      case 'chop': { let tr = null; for (const q of W.treesNear(t.tree[0], t.tree[1], 0)) tr = q; if (tr?.alive) { G.fell(tr, tr.x + 0.5 - p.x, tr.z + 0.5 - p.z); p.carry = { k: 'wood', n: 7 * this.fx.wood }; this.replant(tr); } break; }
       case 'dig': { const [x, z, l] = t.cell; if (l < 0) { G.emit({ t: 'dust', x, y: W.groundAt(x, z) + 1, z }); p.carry = { k: 'stone', n: 5 * this.fx.stone }; break; } const y = (this.pit?.y ?? W.groundAt(x, z)) - l - 1; if (this.pit && W.groundAt(x, z) > y) W.setColumn(x, z, y, l < 1 ? B.DIRT : (x * 3 + z * 5) % 7 === 0 ? B.GRAVEL : B.STONE, true); G.emit({ t: 'dust', x, y: y + 1, z }); p.carry = { k: 'stone', n: 5 * this.fx.stone }; break; }
       case 'tend': { const b = this.building(t.b); if (!b) break; if (b.grow >= 1) { b.grow = 0; p.carry = { k: 'food', n: 40 * this.fx.food }; } else b.grow += 0.05 * G.growth(this, b); break; }
       case 'forage': p.carry = { k: 'food', n: snows(this.land) && G.season === 3 ? 2.6 : 5 }; break;

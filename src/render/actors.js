@@ -7,7 +7,8 @@ import { WL } from '../world/world.js';
 import { surfaceY } from '../world/surface.js';
 import { drawPerson, CLOTH } from './people.js';
 import { softBox, cone, mat, root, joint } from './rig.js';
-import { U, blockColor, actorMaterial } from './materials.js';
+import { Physics } from './physics.js';
+import { U, blockColor, actorMaterial, cloudMaterial } from './materials.js';
 import { hash2, clamp } from '../core/noise.js';
 import { Wildlife } from './animals.js';
 
@@ -32,8 +33,8 @@ const W = K(0xffffff), INK = K(0x22252c), WOODC = K(0x7a5334), IRONC = K(0xb9c0c
 
 export class Actors {
   constructor(scene, game) {
-    this.game = game; this.scene = scene; this.b = new Batch(scene, 9000, actorMaterial()); this.g = new Batch(scene, 3200, actorMaterial(true), false, softBox(2.4, 2)); const flesh = new THREE.MeshLambertMaterial({ vertexColors: true }); this.r = new Batch(scene, 16000, flesh, true, softBox(2.7, 3)); this.k = new Batch(scene, 2500, flesh, true, cone(0.6)); this.feet = new Map();
-    const cm = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.9 }); this.cloudMat = cm; this.c = new Batch(scene, 1600, cm, false, softBox(2, 4)); this.c.mesh.renderOrder = 5;
+    this.game = game; this.scene = scene; this.dist = 80; this.b = new Batch(scene, 9000, actorMaterial()); this.g = new Batch(scene, 3200, actorMaterial(true), false, softBox(2.4, 2)); const flesh = new THREE.MeshLambertMaterial({ vertexColors: true }); this.r = new Batch(scene, 16000, flesh, true, softBox(2.7, 3)); this.k = new Batch(scene, 2500, flesh, true, cone(0.6)); this.l = new Batch(scene, 700, flesh, true, cone(1, 11)); this.phys = new Physics(this); this.feet = new Map();
+    this.clouds = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 17, 64, 1), cloudMaterial()); this.clouds.frustumCulled = false; this.clouds.renderOrder = 5; scene.add(this.clouds);
     // smoke, dust and mist: soft balls that thin out towards their edge and fade with age
     const sm = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false }); sm.onBeforeCompile = (h) => { h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFade; varying float vFade; varying vec3 vVw;').replace('#include <project_vertex>', '#include <project_vertex>\n vFade=aFade; vVw=mvPosition.xyz;'); h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade; varying vec3 vVw;').replace('#include <opaque_fragment>', 'float rim=abs(dot(normalize(vNormal),normalize(-vVw))); diffuseColor.a*=vFade*rim*rim*rim;\n#include <opaque_fragment>'); };
     this.s = new Batch(scene, 1500, sm, false, softBox(2, 4)); this.fade = new Float32Array(1500); this.s.mesh.geometry.setAttribute('aFade', new THREE.InstancedBufferAttribute(this.fade, 1).setUsage(THREE.DynamicDrawUsage)); this.s.mesh.renderOrder = 6;
@@ -48,17 +49,17 @@ export class Actors {
   // How high the visible ground is here, for things standing on it.
   floor(x, z, y) { const s = surfaceY(this.game.world, x, z); return y !== undefined && Math.abs(s - y) > 1.6 ? y : s; }
   inside(x, z, m = 1) { return Math.hypot(x - U.uCenter.value.x, z - U.uCenter.value.y) < U.uRadius.value - m; }
-  puff(x, y, z, n, col, o = {}) { for (let i = 0; i < n && this.parts.length < 1500; i++) this.parts.push({ x: x + (Math.random() - 0.5) * (o.spread ?? 1), y: y + Math.random() * (o.tall ?? 0.5), z: z + (Math.random() - 0.5) * (o.spread ?? 1), vx: (Math.random() - 0.5) * (o.v ?? 3) + (o.wx ?? 0), vy: (o.up ?? 3) * (0.5 + Math.random()), vz: (Math.random() - 0.5) * (o.v ?? 3), g: o.g ?? -12, s: (o.s ?? 0.3) * (0.6 + Math.random() * 0.8), grow: o.grow ?? 0, t: 0, life: (o.life ?? 1) * (0.7 + Math.random() * 0.6), col: Array.isArray(col) ? col[(Math.random() * col.length) | 0] : col, glow: o.glow, mul: o.mul ?? 1 }); }
-  events(list, sound) {
-    for (const e of list) {
+  puff(x, y, z, n, col, o = {}) { for (let i = 0; i < n && this.parts.length < 1500; i++) this.parts.push({ x: x + (Math.random() - 0.5) * (o.spread ?? 1), y: y + Math.random() * (o.tall ?? 0.5), z: z + (Math.random() - 0.5) * (o.spread ?? 1), vx: (Math.random() - 0.5) * (o.v ?? 3) + (o.wx ?? 0), vy: (o.up ?? 3) * (0.5 + Math.random()), vz: (Math.random() - 0.5) * (o.v ?? 3), g: o.g ?? -12, s: (o.s ?? 0.3) * (0.6 + Math.random() * 0.8), grow: o.grow ?? 0, t: 0, life: (o.life ?? 1) * (0.7 + Math.random() * 0.6), col: Array.isArray(col) ? col[(Math.random() * col.length) | 0] : col, flutter: o.flutter, glow: o.glow, mul: o.mul ?? 1 }); }
+  events(list, sound, terrain) {
+    const F = this.phys; for (const e of list) {
       if (e.x !== undefined && !this.inside(e.x, e.z, -20)) continue;
       switch (e.t) {
         case 'place': this.puff(e.x + 0.5, e.y + 0.5, e.z + 0.5, 1, blockColor[e.id], { s: 0.2, life: 0.5 }); sound?.tick('place'); break;
-        case 'debris': this.puff(e.x + 0.5, e.y + 0.5, e.z + 0.5, 2, blockColor[e.id], { s: 0.6, v: e.wind ? 14 : 5, up: e.wind ? 14 : 5, life: e.wind ? 2.2 : 1.2 }); sound?.tick('crack'); break;
-        case 'dust': this.puff(e.x + 0.5, e.y + 1, e.z + 0.5, 4, STONEC, { s: 0.22 }); sound?.tick('dig'); break;
-        case 'break': this.puff(e.x + 0.5, e.y + 0.5, e.z + 0.5, 7, blockColor[e.id], { s: 0.28, v: 4 }); sound?.tick('dig'); break;
-        case 'fell': this.puff(e.x + 0.5, e.y + 6, e.z + 0.5, 26, e.type === 'pine' ? blockColor[B.PINE] : e.type === 'cherry' ? blockColor[B.BLOSSOM] : e.type === 'maple' ? blockColor[B.MAPLE] : ['jungle', 'bamboo'].includes(e.type) ? blockColor[B.JLEAF] : blockColor[B.LEAF], { s: 0.6, spread: 5, tall: 5, v: e.wind ? 16 : 3, up: e.wind ? 9 : 1, life: 1.4 }); sound?.tick('fell'); break;
-        case 'splash': this.puff(e.x + 0.5, e.y, e.z + 0.5, 8, WATERC, e.small ? { s: 0.14, up: 2.4, spread: 0.8, v: 1.4, life: 0.6 } : { s: 0.25, up: 4, spread: 4 }); break;
+        case 'debris': F.shatter(e.x + 0.5, e.y + 0.5, e.z + 0.5, e.id, e.wind); sound?.tick('crack'); break;
+        case 'dust': F.chips(e.x + 0.5, e.y + 1.1, e.z + 0.5, B.STONE, 4); this.puff(e.x + 0.5, e.y + 1, e.z + 0.5, 2, STONEC, { g: 0.2, up: 0.7, v: 1, s: 0.3, grow: 0.6, life: 1 }); sound?.tick('dig'); break;
+        case 'break': F.chips(e.x + 0.5, e.y + 0.5, e.z + 0.5, e.id, 8); sound?.tick('dig'); break;
+        case 'fell': if (this.game.time > 3) F.fell(e, terrain, sound); break;
+        case 'splash': F.splash(e.x + 0.5, e.z + 0.5, e.small ? 0.4 : 1.1); sound?.tick('splash'); break;
         case 'leaves': this.puff(e.x, e.y + 0.3, e.z, 14, LEAFC, { s: 0.2, up: 5, v: 4, g: -5.5, life: 1.4, spread: 1.6 }); break;
         case 'feast': sound?.chime(2); break;
         case 'rumble': this.flash = Math.max(this.flash, 0.45); sound?.thunder(0.35); break;
@@ -67,12 +68,12 @@ export class Actors {
         case 'tech': sound?.chime(2); break;
         case 'age': this.fireworks = 14; this.fwAt = e; sound?.fanfare(); break;
         case 'bolt': this.bolts.push({ ...e, t: 0, j: Array.from({ length: 15 }, () => (Math.random() - 0.5) * 5) }); this.flash = 1; this.puff(e.x, e.y + 1, e.z, 16, FIRE, { glow: 1, v: 9, up: 7, mul: 2 }); sound?.thunder(); break;
-        case 'boom': this.flash = 1.2; this.shake = 1.4; this.puff(e.x, e.y + 1, e.z, 160, [...FIRE, INK, STONEC], { v: 26, up: 17, s: 0.8, life: 2, spread: 5 }); this.puff(e.x, e.y + 2, e.z, 50, SMOKE, { g: 2, up: 4, grow: 1.4, s: 1.4, life: 4, spread: 9 }); sound?.thunder(); break;
+        case 'boom': this.flash = 1.2; this.shake = 1.4; this.puff(e.x, e.y + 1, e.z, 160, FIRE, { v: 26, up: 17, s: 0.7, life: 1.6, spread: 5, glow: 1 }); for (let i = 0; i < 90; i++) { const an = Math.random() * 6.283, q = 4 + Math.random() * 12, s = 0.3 + Math.random() * 0.9; F.add(e.x + Math.cos(an) * 2, e.y + 1.5, e.z + Math.sin(an) * 2, s, s * (0.5 + Math.random() * 0.5), s * 0.8, i % 3 ? B.DIRT : B.STONE, { vx: Math.cos(an) * q, vz: Math.sin(an) * q, vy: 7 + Math.random() * 13, spin: 9, life: 7 + Math.random() * 5 }); } this.puff(e.x, e.y + 2, e.z, 50, SMOKE, { g: 2, up: 4, grow: 1.4, s: 1.4, life: 4, spread: 9 }); sound?.thunder(); break;
       }
     }
   }
   update(dt, view) {
-    const G = this.game, w = G.weather, t = (this.t += dt), sp = Math.max(1, view.speed), k = 1 - Math.exp(-dt * 11 * sp), cx = U.uCenter.value.x, cz = U.uCenter.value.y, R = U.uRadius.value, b = this.b, g = this.g, night = U.uNight.value;
+    this.dist = view.dist; const G = this.game, w = G.weather, t = (this.t += dt), sp = Math.max(1, view.speed), k = 1 - Math.exp(-dt * 11 * sp), cx = U.uCenter.value.x, cz = U.uCenter.value.y, R = U.uRadius.value, b = this.b, g = this.g, night = U.uNight.value;
     this.flash = Math.max(0, this.flash - dt * 3.2); this.shake = Math.max(w.quake * 0.8, this.shake - dt * 1.2); this.picks = [];
     this.chilly = U.uSnow.value > 0.38 || w.cold > 0.2; this.wetNow = this.snowy ? 0 : w.rain;
     for (const v of G.villages) {
@@ -103,12 +104,13 @@ export class Actors {
     }
     for (const o of this.bolts) { o.t += dt; let x = o.x, z = o.z, y = o.y; for (let i = 0; i < 15; i++) { const nx = o.x + o.j[i] * (i / 6), nz = o.z + o.j[(i + 5) % 15] * (i / 6), ny = o.y + i * 4.4; const m = Math.hypot(nx - x, ny - y, nz - z), dir = Math.atan2(nx - x, nz - z), pit = Math.acos(clamp((ny - y) / (m || 1), -1, 1)); if (m > 0.1) g.box((x + nx) / 2, (y + ny) / 2, (z + nz) / 2, 0.45, m + 0.3, 0.45, W, dir, pit, 3.5); x = nx; y = ny; z = nz; } } this.bolts = this.bolts.filter((o) => o.t < 0.2);
     if (this.fireworks > 0) { this.fireworks -= dt; if (Math.random() < dt * 3.2) { const e = this.fwAt, c = [FIRE[2], GLOW, K(0xff7fb0), K(0x9dff8a), WARM]; this.puff(e.x + (Math.random() - 0.5) * 46, e.y + 26 + Math.random() * 16, e.z + (Math.random() - 0.5) * 46, 46, c[(Math.random() * 5) | 0], { v: 20, up: 7, g: -9, s: 0.42, life: 1.5, glow: 1, mul: 2 }); } }
-    this.particles(dt); this.rainU.uAmt.value = w.rain; this.rain.visible = w.rain > 0.02; { const ct = G.world.climate(cx, cz).t; this.snowy = w.cold > 0.8 || (w.snowing ? ct < 0.68 : ct < 0.2); } this.rainU.uSnowy.value = this.snowy ? 1 : 0; this.rainU.uFall.value = t; this.rainU.uY.value = view.y;
-    b.end(); g.end(); this.c.end(); this.s.mesh.geometry.attributes.aFade.needsUpdate = true; this.s.end(); this.r.end(); this.k.end();
+    if (view.dist < 90) for (const q of this.picks) if (q.p.act === 'chop' && !q.p.moving && Math.random() < dt * 2.2) this.puff(q.x + Math.sin(q.p.dir) * 0.8, q.y + 1.1, q.z + Math.cos(q.p.dir) * 0.8, 3, blockColor[B.PLANK], { s: 0.09, up: 2.6, v: 3, spread: 0.2, life: 0.8 });
+    this.phys.update(dt, sp); this.particles(dt); this.rainU.uAmt.value = w.rain; this.rain.visible = w.rain > 0.02; { const ct = G.world.climate(cx, cz).t; this.snowy = w.cold > 0.8 || (w.snowing ? ct < 0.68 : ct < 0.2); } this.rainU.uSnowy.value = this.snowy ? 1 : 0; this.rainU.uFall.value = t; this.rainU.uY.value = view.y;
+    b.end(); g.end(); this.s.mesh.geometry.attributes.aFade.needsUpdate = true; this.s.end(); this.r.end(); this.k.end(); this.l.end();
   }
   particles(dt) {
     const W0 = this.game.world; this.parts = this.parts.filter((p) => (p.t += dt) < p.life);
-    for (const p of this.parts) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.g < -5) { const gy = W0.groundAt(Math.floor(p.x), Math.floor(p.z)) + 1.1; if (p.y < gy && p.vy < 0) { p.y = gy; p.vy *= -0.3; p.vx *= 0.6; p.vz *= 0.6; } } const q = p.t / p.life, soft = p.g >= 0 && !p.glow, s = soft ? (p.s + p.grow * p.t) * 1.9 : (p.s + p.grow * p.t) * (q > 0.6 ? (1 - q) / 0.4 : 1); if (soft) { if (this.inside(p.x, p.z, 0) && this.s.n < 1500) { this.fade[this.s.n] = 0.62 * Math.min(1, q * 6) * (1 - q); this.s.box(p.x, p.y, p.z, s, s, s, p.col, p.x); } continue; } if (s > 0.02 && this.inside(p.x, p.z, 0)) (p.glow ? this.g : this.r).box(p.x, p.y, p.z, s, s, s, p.col, p.t * 3, 0, p.mul); }
+    for (const p of this.parts) { p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.flutter) { p.vx += (Math.sin(p.t * 7 + p.s * 90) * 2.4 - p.vx) * dt * 2; p.vy = Math.max(p.vy, -2.1); } if (p.g < -5 && p.vy < 0 && p.y < WL + 0.82 && W0.isWater(Math.floor(p.x), Math.floor(p.z))) { p.t = p.life; continue; } if (p.g < -5) { const gy = W0.groundAt(Math.floor(p.x), Math.floor(p.z)) + 1.1; if (p.y < gy && p.vy < 0) { p.y = gy; p.vy *= -0.3; p.vx *= 0.6; p.vz *= 0.6; } } const q = p.t / p.life, soft = p.g >= 0 && !p.glow, s = soft ? (p.s + p.grow * p.t) * 1.9 : (p.s + p.grow * p.t) * (q > 0.6 ? (1 - q) / 0.4 : 1); if (soft) { if (this.inside(p.x, p.z, 0) && this.s.n < 1500) { this.fade[this.s.n] = 0.62 * Math.min(1, q * 6) * (1 - q); this.s.box(p.x, p.y, p.z, s, s, s, p.col, p.x); } continue; } if (s > 0.02 && this.inside(p.x, p.z, 0)) (p.glow ? this.g : this.r).box(p.x, p.y, p.z, s, s, s, p.col, p.t * 3, 0, p.mul); }
   }
   traffic(dt) {
     const G = this.game, b = this.b, g = this.g; for (const v of G.villages) {
@@ -152,8 +154,8 @@ export class Actors {
     if (!this.chilly && night < 0.4 && w.rain < 0.2) for (let i = 0; i < 60; i++) { const x = near(hash2(i, 1, 3) * 200, cx, 200) + Math.sin(t * 0.7 + i) * 3, z = near(hash2(i, 2, 3) * 200, cz, 200) + Math.cos(t * 0.6 + i * 2) * 3; if (!this.inside(x, z)) continue; const y = G.world.groundAt(Math.floor(x), Math.floor(z)) + 2.4 + Math.sin(t * 2 + i) * 0.6, f = Math.sin(t * (13 + i % 5) + i) * 0.95 + 0.25, wc = CLOTH[7][i % 6], [A, B0] = (this.fm ??= [mat(), mat()]); root(A, x, y, z, Math.atan2(Math.cos(t * 0.7 + i), -Math.sin(t * 0.6 + i * 2)), 0.72); this.r.put(A, 0, 0, 0, 0.05, 0.05, 0.3, INK); for (const s of [-1, 1]) { joint(B0, A, 0, 0.02, 0, 0, s * 0.2, s * f); this.r.put(B0, s * 0.15, 0, 0.08, 0.3, 0.02, 0.24, wc); this.r.put(B0, s * 0.12, 0, -0.1, 0.22, 0.02, 0.19, wc, 0.8); } }
     if (night > 0.5 && !this.chilly && w.rain < 0.2) for (let i = 0; i < 150; i++) { const x = near(hash2(i, 4, 9) * 220, cx, 220) + Math.sin(t * 0.4 + i) * 2, z = near(hash2(i, 5, 9) * 220, cz, 220) + Math.cos(t * 0.5 + i) * 2, s = Math.max(0, Math.sin(t * 1.6 + i * 2.1)); if (s < 0.2 || !this.inside(x, z)) continue; g.box(x, G.world.groundAt(Math.floor(x), Math.floor(z)) + 2.2 + Math.sin(t * 0.8 + i), z, 0.17, 0.17, 0.17, FIREFLY, 0, 0, s * 1.8); }
     const sv = U.uSeason.value, fall = sv.z > 0.5 ? LEAFC : sv.x > 0.5 ? [blockColor[B.BLOSSOM]] : null; if (fall && Math.random() < dt * (12 + w.wind * 60)) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * R * 0.9; this.puff(cx + Math.cos(a) * r, view.y + 14 + Math.random() * 6, cz + Math.sin(a) * r, 1, fall, { g: -0.7, up: -0.6, v: 1.5, wx: 1 + w.wind * 12, s: 0.13, life: 6 }); }
-    const far = clamp((view.dist - 70) / 60, 0, 1); this.cloudMat.opacity = 0.35 + 0.5 * far; const n = Math.round(5 + w.cloud * 30), dark = 1 - clamp(w.cloud - 0.35, 0, 1) * 0.62, cy = view.y + 58, D = 340; this.drift = (this.drift ?? 0) + dt * (1.2 + w.wind * 9); if (far > 0.02 || w.cloud > 0.5)
-      for (let i = 0; i < n * 1.3; i++) { const x = near(hash2(i, 7, 1) * D + this.drift * (0.85 + hash2(i, 6, 1) * 0.3), cx, D), z = near(hash2(i, 8, 1) * D, cz, D), e = clamp((R - Math.hypot(x - cx, z - cz)) / 14, 0, 1); if (e <= 0) continue; const s = (3.5 + hash2(i, 9, 1) * 4.5) * e * (0.35 + 0.65 * Math.max(far, w.cloud - 0.3)); for (let j = 0; j < 9; j++) { const a = hash2(i, j, 21), q = hash2(i, j, 22), h = hash2(i, j, 23); this.c.box(x + (a - 0.5) * s * 3.2, cy + i % 4 * 2 + h * s * 0.5, z + (q - 0.5) * s * 1.9, s * (0.6 + h * 0.6), s * 0.42, s * (0.5 + a * 0.5), CLOUD, 0, 0, dark * (0.93 + h * 0.1)); } }
+    // clouds drift with the wind; they thin out when you lean in close from above, and stand overhead when you walk below
+    const wd = 1.1 + w.wind * 7, Dr = U.uDrift.value; Dr.x += dt * wd; Dr.y += dt * wd * 0.22; const C = this.clouds, top = (this.cloudY = (this.cloudY ?? view.y + 52) + (view.y + 52 - (this.cloudY ?? view.y + 52)) * Math.min(1, dt)), above = view.camY > top; C.position.set(cx, top + 8.5, cz); C.scale.set(R, 1, R); C.material.uniforms.uY.value = top; const see = above ? clamp((view.camY - top - 22) / 50, 0, 1) * 0.93 : 1; C.material.uniforms.uSee.value += (see - C.material.uniforms.uSee.value) * Math.min(1, dt * 4); C.visible = C.material.uniforms.uSee.value > 0.02;
   }
 }
 const near = (p, c, span) => c + ((((p - c + span / 2) % span) + span) % span) - span / 2; // the copy of a repeating thing closest to the camera

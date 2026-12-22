@@ -1,6 +1,7 @@
+import { WL } from '../world/world.js';
 import * as THREE from 'three';
 import { BLOCKS } from '../world/blocks.js';
-import { bakeMaterials, bakeCards, bakeNoise } from './bake.js';
+import { bakeMaterials, bakeCards, bakeNoise, bakeWater, bakePuff } from './bake.js';
 
 // Palette texture: row 0 is colour and kind, row 1 says what the stuff is made of.
 const MATS = { // 0 soil, 1 brick, 2 boards, 3 roof tiles, 4 cobbles, 5 plaster, 6 thatch, 7 bark, 8 rock, 9 metal, 10 paving, 11 window, 12 hide and cloth, 13 grass, 14 sand
@@ -15,7 +16,7 @@ export const blockColor = BLOCKS.map((b) => new THREE.Color(b.hex));
 // Shared by everything that draws the world.
 export const U = {
   uPal: { value: palTex }, uMats: { value: bakeMaterials() }, uCards: { value: bakeCards() }, uNoi: { value: bakeNoise() }, uTime: { value: 0 }, uCenter: { value: new THREE.Vector2() }, uRadius: { value: 90 },
-  uSeason: { value: new THREE.Vector4(1, 0, 0, 0) }, uSnow: { value: 0 }, uHeat: { value: 0 }, uWet: { value: 0 }, uRainy: { value: 0 }, uLush: { value: 0 }, uSkyC: { value: new THREE.Color(0x9fc4dc) }, uNight: { value: 0 }, uWind: { value: 0.2 }, uCloud: { value: 0.2 },
+  uSeason: { value: new THREE.Vector4(1, 0, 0, 0) }, uSnow: { value: 0 }, uHeat: { value: 0 }, uWet: { value: 0 }, uRainy: { value: 0 }, uWatr: { value: bakeWater() }, uPuff: { value: bakePuff() }, uDrift: { value: new THREE.Vector2() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uMirr: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirOn: { value: 0 }, uPlane: { value: 0 }, uRip: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, -99, 0)) }, uLush: { value: 0 }, uSkyC: { value: new THREE.Color(0x9fc4dc) }, uNight: { value: 0 }, uWind: { value: 0.2 }, uCloud: { value: 0.2 },
   uCut: { value: new THREE.Vector4() }, uSky: { value: new THREE.Color() }, uFlash: { value: 0 }, uDetail: { value: 1 },
 };
 // Same names, but smooth noise comes from a small texture: much quicker than working it out for every pixel.
@@ -30,8 +31,11 @@ float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 `;
 const WORLD_U = /* glsl */`
-uniform vec3 uSkyC; uniform float uRainy,uLush; uniform float uTime,uRadius,uSnow,uHeat,uWet,uNight,uWind,uCloud,uFlash,uDetail; uniform vec2 uCenter; uniform vec4 uSeason,uCut;
+uniform vec3 uSkyC; uniform float uRainy,uLush; uniform float uTime,uRadius,uSnow,uHeat,uWet,uNight,uWind,uCloud,uFlash,uDetail; uniform vec2 uCenter,uDrift; uniform vec4 uSeason,uCut; uniform vec3 uSun,uSunC; uniform float uPlane;
 `;
+// One map of the clouds, shared by the clouds themselves, their shadows and their reflections.
+export const CLOUDS = 'float cloudCov(vec2 p){ p-=uDrift; float n=vn(p*.016)*.56+vn(p*.041+9.)*.28+vn(p*.10+3.)*.16, c=mix(.665,.24,uCloud); return smoothstep(c,c+.17,n); }\n';
+export { WORLD_U, FAST };
 // Leaves, fronds, flowers and seed heads are square cards with everything outside the shape cut away.
 const CUT = /* glsl */`
 precision highp sampler2DArray; uniform sampler2DArray uCards;
@@ -39,6 +43,9 @@ vec4 cardAt(int mode,vec2 uv,float seed){ float l=mode==1?floor(mod(seed*7.3,4.)
 bool cutCard(int mode,vec4 t,float px,float kd,float win){ return t.a<mix(.5,.26,clamp(px*60.-.3,0.,1.))||(mode==1&&(kd<2.5||kd>6.5)&&t.b<win*.80); }
 `;
 const VERT_HEAD = /* glsl */`
+#ifdef TOPPLE
+varying vec3 vReal; uniform mat4 uHome;
+#endif
 attribute vec4 aData; attribute float aNq; uniform sampler2D uPal; ${WORLD_U}
 varying vec3 vWP; varying float vAO; flat varying vec4 vPal; flat varying vec3 vFN; varying vec3 vN; varying vec2 vUv2; flat varying int vMode; flat varying float vMat; flat varying float vSeed;
 const vec3 NRM[6]=vec3[6](vec3(1,0,0),vec3(-1,0,0),vec3(0,1,0),vec3(0,-1,0),vec3(0,0,1),vec3(0,0,-1));
@@ -49,19 +56,20 @@ vec3 transformed = position;
 { vec3 w0=(modelMatrix*vec4(position,1.)).xyz; float am=floor(aData.w/16.)/16.*(.10+uWind*.55);
   if(am>0.){ float ph=uTime*(1.2+uWind*2.2)+w0.x*.35+w0.z*.27, gust=.6+.4*sin(uTime*.5+w0.x*.05+w0.z*.04); transformed.x+=16.*am*gust*(sin(ph)+.35*sin(ph*2.7+w0.z*3.)+uWind*1.4); transformed.z+=16.*am*gust*.6*cos(ph*.83+w0.x*2.); transformed.y-=16.*am*am*gust*.5; } }
 `;
-const VARY = '#include <worldpos_vertex>\n { vWP=(modelMatrix*vec4(position,1.)).xyz; vAO=aData.z; int bi=int(aData.x+.5); vPal=texelFetch(uPal,ivec2(bi,0),0); vMat=texelFetch(uPal,ivec2(bi,1),0).r; int di2=int(aData.y+.5); vFN=NRM[di2]; vN=unpackN(aNq,di2); vMode=int(mod(aData.w,16.)+.5); int ci=gl_VertexID&3; vUv2=vec2(ci==1||ci==2?1.:0.,ci>1?1.:0.); vSeed=float((gl_VertexID>>2)&1023)*.37; }';
-const FRAG_HEAD = WORLD_U + FAST + CUT + 'varying vec3 vWP; varying float vAO; flat varying vec4 vPal; flat varying vec3 vFN; varying vec3 vN; varying vec2 vUv2; flat varying int vMode; flat varying float vMat; flat varying float vSeed; vec4 gCard=vec4(0.);\n';
+const VARY = '#include <worldpos_vertex>\n { vWP=(modelMatrix*vec4(position,1.)).xyz; vAO=aData.z; int bi=int(aData.x+.5); vPal=texelFetch(uPal,ivec2(bi,0),0); vMat=texelFetch(uPal,ivec2(bi,1),0).r; int di2=int(aData.y+.5); vFN=NRM[di2]; vN=unpackN(aNq,di2); vMode=int(mod(aData.w,16.)+.5); int ci=gl_VertexID&3; vUv2=vec2(ci==1||ci==2?1.:0.,ci>1?1.:0.); vSeed=float((gl_VertexID>>2)&1023)*.37;\n#ifdef TOPPLE\n vReal=vWP; vWP=(uHome*vec4(position,1.)).xyz;\n#endif\n }';
+const FRAG_HEAD = '#ifdef TOPPLE\nvarying vec3 vReal; uniform mat4 uTurn;\n#define RP vReal\n#else\n#define RP vWP\n#endif\n' + WORLD_U + FAST + CLOUDS + CUT + 'varying vec3 vWP; varying float vAO; flat varying vec4 vPal; flat varying vec3 vFN; varying vec3 vN; varying vec2 vUv2; flat varying int vMode; flat varying float vMat; flat varying float vSeed; vec4 gCard=vec4(0.);\n';
 const CLIP = /* glsl */`
-{ vec2 cb=floor(vWP.xz-vFN.xz*.02)+.5; if(distance(cb,uCenter)>uRadius+(vMode>0?.6:0.)) discard;
+{ if(RP.y<uPlane) discard; vec2 cb=floor(RP.xz-vFN.xz*.02)+.5; if(distance(cb,uCenter)>uRadius+(vMode>0?.6:0.)) discard;
   #ifdef CUTOUT
   if(vMode==5){ if(vPal.a<2.5&&uSeason.w>.45||vPal.a>6.5&&uSeason.w>.45) discard; }
   else if(vMode>0){ gCard=cardAt(vMode,vUv2,vSeed); if(cutCard(vMode,gCard,length(fwidth(vUv2)),vPal.a,uSeason.w)) discard; }
   #endif
-  if((uCut.w>1.5?vMode>0:uCut.w>.5)&&vWP.y>uCut.y+1.2){ vec3 a=cameraPosition,b=uCut.xyz+vec3(0,1.5,0),d=b-a; float L=length(d); d/=L; float t=dot(vWP-a,d); if(t<L-1.){ float r=length(vWP-a-d*t); if(uCut.w>1.5?r<4.:r<5.5&&h21(gl_FragCoord.xy)>smoothstep(2.6,5.5,r)) discard; } } }
+  if((uCut.w>1.5?vMode>0:uCut.w>.5)&&RP.y>uCut.y+1.2){ vec3 a=cameraPosition,b=uCut.xyz+vec3(0,1.5,0),d=b-a; float L=length(d); d/=L; float t=dot(RP-a,d); if(t<L-1.){ float r=length(RP-a-d*t); if(uCut.w>1.5?r<4.:r<5.5&&h21(gl_FragCoord.xy)>smoothstep(2.6,5.5,r)) discard; } } }
 `;
 // Which way a material runs across a face.
 const SURFACE = /* glsl */`
-uniform sampler2DArray uMats;
+uniform sampler2DArray uMats; uniform sampler2D uWatr;
+#define WLINE ${(WL + 0.82).toFixed(2)}
 vec2 surfUV(vec3 p,vec3 n){ vec3 a=abs(n); if(a.y>.94) return p.xz; if(vMat>2.5&&vMat<3.5||vMat>5.5&&vMat<6.5){ if(a.y>.3){ vec3 t=normalize(vec3(n.z,0.,-n.x)+1e-4); return vec2(dot(p,t),p.y*1.35); } } if(a.y>.7) return p.xz; return a.x>a.z?p.zy:p.xy; }
 `;
 const COLOR = /* glsl */`
@@ -82,7 +90,7 @@ vec3 bp=floor(vWP-vFN*.02), mp=floor(vWP*4.-vFN*.05); float kd=vPal.a; vec3 col=
   else if(kd>2.5&&kd<3.5) col*=.82+.3*vn(vWP.xz*.2+vWP.y*.15);
   if(vMode==1||vMode==2){ col*=(.34+1.05*gCard.r)*(1.+.25*gCard.g); col=mix(col,col*vec3(1.25,1.18,.7),step(.8,gCard.b)*.5); }
   if(vMode==5) col*=.58; if(vMode==3){ col*=.35+.85*gCard.r; col=mix(col,vPal.r>.9&&vPal.g>.45&&vPal.b<.1?vec3(.12,.05,.02):vec3(.95,.62,.08),gCard.g*step(.06,abs(vPal.g-.33))); } if(vMode==4) col*=.35+.85*gCard.r;
-  float up=smoothstep(.25,.75,vN.y);
+  float up=smoothstep(.25,.75,vN.y); if(vWP.y<WLINE&&up>.3&&vMode==0&&vPal.r>.45&&vPal.r<.9){ float uw=smoothstep(0.,1.2,WLINE-vWP.y); gN=normalize(mix(gN,vec3(0.,1.,0.),uw*.9)); col=mix(col,vec3(.60,.52,.36)*(.85+.3*mid),uw*.6); }
   if(kd!=6.) { float cover=smoothstep(.0,.35,uSnow*1.35-.38*vn(vWP.xz*.23)-.12*vn(vWP.xz*3.)); float amt=up*cover; if(vMode>0||kd>4.5&&kd<5.5) amt=cover*(vMode==0?.6:.75); if(mat==11) amt=0.; col=mix(col,vec3(.86,.92,.99)*(.95+.05*hb),amt); gN=normalize(mix(gN,vN,amt*.8)); }
   if(vMode==0&&up>.6){ // fallen leaves in autumn, puddles after rain
     float lf=step(.80,h31(floor(vWP*vec3(5.,1.,5.))+9.))*smoothstep(.42,.66,vn(vWP.xz*.12+3.))*uSeason.z*step(.5,step(.5,kd)*step(kd,1.5)); col=mix(col,mix(vec3(.72,.26,.06),vec3(.82,.52,.10),h31(floor(vWP*5.)+4.)),lf*.8);
@@ -92,12 +100,17 @@ vec3 bp=floor(vWP-vFN*.02), mp=floor(vWP*4.-vFN*.05); float kd=vPal.a; vec3 col=
   if(kd>5.5&&kd<6.5){ glowC=vPal.rgb*(.85+.3*sin(uTime*7.+hb*20.)*step(vPal.b,.4)); glowE=1.7; }
   if(kd>7.5){ glowC=vec3(1.,.72,.34); glowE=uNight*2.6+.1; }
   float ao=vAO/3.; col*=mix(.50,1.,ao);
-  float cs=smoothstep(.45,.72,vn(vWP.xz*.018+vec2(uTime*.022,uTime*.009))); col*=1.-cs*.20*(1.-uNight);
+  if(vWP.y<WLINE-.1&&vFN.y>.5&&vPal.r>.55&&vMode==0){ vec2 cq=vWP.xz*.16; float ca=min(texture2D(uWatr,cq+uTime*vec2(.013,.009)).a,texture2D(uWatr,cq*1.13-uTime*vec2(.011,.014)).a); col+=vec3(.55,.62,.5)*pow(1.-ca,7.)*(1.-uNight)*smoothstep(0.,.8,WLINE-vWP.y); } // light dancing on the bed
+  { vec2 sh=vWP.xz+uSun.xz/max(uSun.y,.35)*(70.-vWP.y+20.); col*=1.-cloudCov(sh)*.34*(1.-uNight*.7)*(1.-smoothstep(.6,.95,uCloud)); }
 }
 diffuseColor.rgb=col;
 `;
 // Light passes through leaves and grass, so their far side glows a little instead of going black.
-const LIT = /* glsl */`float faceDirection=1.; vec3 normal=normalize((viewMatrix*vec4(gN,0.)).xyz); vec3 nonPerturbedNormal=normal;`;
+const LIT = /* glsl */`float faceDirection=1.; 
+#ifdef TOPPLE
+ gN=mat3(uTurn)*gN;
+#endif
+ vec3 normal=normalize((viewMatrix*vec4(gN,0.)).xyz); vec3 nonPerturbedNormal=normal;`;
 export function blockMaterial(cut) {
   const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); if (cut) m.defines = { ...m.defines, CUTOUT: '' }; m.customProgramCacheKey = () => (cut ? 'cut' : 'solid');
   m.onBeforeCompile = (s) => {
@@ -110,6 +123,10 @@ export function blockMaterial(cut) {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glowC*glowE+col*uFlash*.6;');
   };
   return m;
+}
+// The same bark and leaves on something that moves: colours stay with the tree while its light turns.
+export function toppleMaterial(cut, home, turn) {
+  const m = blockMaterial(cut), base = m.onBeforeCompile; m.defines = { ...m.defines, TOPPLE: '' }; m.customProgramCacheKey = () => 'topple' + cut; m.onBeforeCompile = (s) => { base(s); s.uniforms.uHome = home; s.uniforms.uTurn = turn; }; return m;
 }
 export const solidMaterial = () => blockMaterial(false);
 export const leafMaterial = () => blockMaterial(true);
@@ -126,27 +143,54 @@ export function depthMaterial(cut) {
   };
   return m;
 }
+const WAVE = `float swell(vec2 p,float d){ float t=uTime,k=clamp(d*.4,0.,1.)*(.045+uWind*.13); return k*(sin(dot(p,vec2(.42,.17))+t*1.25)+.6*sin(dot(p,vec2(-.23,.55))+t*1.6)+.35*sin(dot(p,vec2(.9,-.6))+t*2.3)); }\n`;
 export function waterMaterial(curtain = false) {
   const m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
   m.customProgramCacheKey = () => 'water' + curtain;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aData; uniform float uTime,uWind; varying vec3 vWP; varying vec3 vWD; ${curtain ? 'attribute vec3 aN;' : ''}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aData; uniform float uTime,uWind; varying vec3 vWP; varying vec3 vWD; ${curtain ? 'attribute vec3 aN;' : ''}\n${WAVE}`)
       .replace('#include <beginnormal_vertex>', curtain ? 'vec3 objectNormal=aN;' : 'vec3 objectNormal=vec3(0,1,0);')
-      .replace('#include <begin_vertex>', curtain ? 'vec3 transformed=position;' : 'vec3 transformed=position; {vec3 w=(modelMatrix*vec4(position,1.)).xyz; transformed.y+=16.*(.05+uWind*.10)*(sin(uTime*1.5+w.x*.6)+cos(uTime*1.2+w.z*.5+w.x*.2));}')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP=(modelMatrix*vec4(position,1.)).xyz; vWD=vec3(aData.x,aData.z/255.,aData.w);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WORLD_U + NOISE + 'uniform vec3 uSky; varying vec3 vWP; varying vec3 vWD;')
+      .replace('#include <begin_vertex>', curtain ? `vec3 transformed=position; if(position.y>${WL}.5) transformed.y+=swell(position.xz,aData.x/16.);` : 'vec3 transformed=position; {vec3 w=(modelMatrix*vec4(position,1.)).xyz; if(aData.w<.5) transformed.y+=16.*swell(w.xz,aData.x/16.);}')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP=(modelMatrix*vec4(transformed,1.)).xyz; vWD=vec3(aData.x/16.,aData.z/255.,aData.w);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + WORLD_U + FAST + CLOUDS + 'uniform sampler2D uWatr,uMirr; uniform mat4 uMirM; uniform float uMirOn; uniform vec4 uRip[12]; uniform vec3 uSky; varying vec3 vWP; varying vec3 vWD; vec3 wE=vec3(0.);')
       .replace('#include <clipping_planes_fragment>', curtain ? '' : 'if(distance(floor(vWP.xz)+.5,uCenter)>uRadius) discard;')
-      .replace('#include <color_fragment>', curtain ? 'diffuseColor=vec4(mix(vec3(.05,.27,.36),vec3(.62,.80,.90),uSnow*.7),.80);' : /* glsl */`
-      { vec2 b=floor(vWP.xz); float d=smoothstep(.5,5.,vWD.x); vec3 w=mix(vec3(.17,.60,.62),vec3(.03,.25,.42),d); w*=.92+.16*h21(b+floor(uTime*1.3+h21(b)*8.));
-        float r=vn(vWP.xz*.35+vec2(uTime*.35,-uTime*.2))*vn(vWP.xz*.6-vec2(uTime*.3)); float sp=step(.50,r)*step(.55,h21(floor(vWP.xz*2.)+floor(uTime*2.)));
-        vec3 v=normalize(cameraPosition-vWP); float fr=pow(1.-max(v.y,0.),2.5); w=mix(w,uSky,fr*.75); w+=vec3(.5,.55,.5)*sp*(1.-uNight*.7);
-        float foam=smoothstep(.35,1.,vWD.y+.35*sin(uTime*1.2+(vWP.x+vWP.z)*.9)*vWD.y)*step(.35,vn(floor(vWP.xz*3.)*.9+uTime*.2)); w=mix(w,vec3(.92,.98,1.),foam*.72);
-        float ice=smoothstep(.45,.95,uSnow+vWD.y*.2-.25*vn(b*.2)); w=mix(w,vec3(.72,.87,.95)*(.93+.1*h21(b)),ice*.9); diffuseColor=vec4(w,mix(mix(.62,.93,d),.96,ice));
-        if(vWD.z>.5){ float col=floor((vWP.x+vWP.z)*4.); float st=vn(vec2(col*.9,floor(vWP.y*3.)*.33+uTime*(3.2+h21(vec2(col,1.))))); vec3 fc=mix(vec3(.30,.70,.82),vec3(.93,.98,1.),smoothstep(.38,.72,st)); fc=mix(fc,vec3(1.),vWD.y*.7); fc=mix(fc,vec3(.75,.89,.97),smoothstep(.5,.9,uSnow)*.6); diffuseColor=vec4(fc,.93); } }`)
-      .replace('#include <emissivemap_fragment>', curtain ? '' : 'totalEmissiveRadiance+=diffuseColor.rgb*uFlash*.5;');
+      .replace('#include <color_fragment>', curtain ? /* glsl */`
+      { float dn=clamp((WLINE-vWP.y)*.2,0.,1.); vec2 q=vec2(vWP.x+vWP.z,vWP.y); float ray=smoothstep(.45,.8,vn(vec2(q.x*.5+uTime*.12,q.y*.12)))*(1.-dn); vec3 c=mix(vec3(.10,.40,.43),vec3(.015,.10,.17),dn)+vec3(.10,.16,.14)*ray; float top=smoothstep(.22,.0,WLINE-vWP.y); c=mix(c,vec3(.55,.78,.80),top*.55); diffuseColor=vec4(mix(c,vec3(.62,.80,.90),uSnow*.7*(1.-dn)),mix(.62,.90,dn)); }` : /* glsl */`
+      { vec2 p=vWP.xz; float t=uTime,d=vWD.x; vec3 V=normalize(cameraPosition-vWP);
+        if(vWD.z>.5){ // falling water: strands that stretch and speed up, breaking to white
+          float x=vWP.x+vWP.z; float y=vWP.y; float a=vn(vec2(x*2.6,y*.30+t*2.6)),b=vn(vec2(x*6.5+7.,y*.55+t*4.1)),c=vn(vec2(x*.9+3.,y*.16+t*1.7)); float w=a*.45+b*.33+c*.32; float wh=smoothstep(.36,.72,w+vWD.y*.35);
+          vec3 fc=mix(vec3(.10,.40,.47),vec3(.90,.96,.98),wh); fc=mix(fc,vec3(.75,.89,.97),smoothstep(.5,.9,uSnow)*.6); diffuseColor=vec4(fc,mix(.62,.97,wh)); wE=uSunC*.02*wh; }
+        else {
+          vec4 a=texture2D(uWatr,p*.040+vec2(t*.010,t*.006)),b=texture2D(uWatr,p.yx*.095+vec2(-t*.017,t*.012)),c=texture2D(uWatr,p*.26+vec2(t*.030,-t*.036));
+          vec2 g=((a.xy-.5)*.55+(b.xy-.5)*.55+(c.xy-.5)*.42)*(.42+uWind*1.1)*clamp(.35+d*.4,0.,1.);
+          for(int i=0;i<12;i++){ float ag=t-uRip[i].z; if(ag<0.||ag>3.6) continue; vec2 q=p-uRip[i].xy; float l=length(q)+.001,f=l-ag*2.3; g+=q/l*sin(f*7.)*exp(-f*f*2.2)*uRip[i].w*exp(-ag*1.1); }
+          if(uRainy>.05&&uSnow<.4) for(int i=0;i<2;i++){ vec2 rp=p*(1.15+float(i)*.55)+float(i)*3.7,ci=floor(rp); float h=h21(ci+float(i)*17.),ag=fract(t*.8+h*7.); vec2 q=fract(rp)-.5-.25*(vec2(h21(ci+3.),h21(ci+9.))-.5); float l=length(q)+.001,f=(l-ag*.45)*9.; g+=q/l*sin(f*3.)*exp(-f*f)*(1.-ag)*.55*step(h,uRainy*1.1); }
+          vec3 n=normalize(vec3(-g.x,1.,-g.y)); float nv=max(dot(n,V),0.); float fr=.04+.90*pow(1.-nv,3.1);
+          vec3 R=reflect(-V,n); R.y=abs(R.y); vec3 sk=mix(uSky*1.05,uSkyC*1.15,smoothstep(.05,.75,R.y)); float cc=cloudCov(p+R.xz/max(R.y,.2)*46.); sk=mix(sk,mix(uSky,uSunC*.30+uSky*.5,.6),cc*.55);
+          vec4 mq=uMirM*vec4(vWP.x,WLINE,vWP.z,1.); vec4 mr=texture2D(uMirr,mq.xy/mq.w+g*vec2(.10,.16)); sk=mix(sk,mr.rgb/max(mr.a,.01),mr.a*uMirOn);
+          float ab=1.-exp(-d*.55); vec3 w=mix(vec3(.12,.46,.46),vec3(.010,.115,.20),ab); w*=.92+.22*(a.b-.5); float A=mix(.34,.97,1.-exp(-d*.85));
+          vec3 H=normalize(uSun+V); float nh=max(dot(normalize(vec3(n.x*1.35,n.y,n.z*1.35)),H),0.); vec3 gl=uSunC*(pow(nh,420.)*5.5+pow(nh,60.)*.16)*(1.-cc*.7)*(1.-uCloud*.7);
+          // foam: a lacy edge that breathes in and out along the shore, and whitecaps in a gale
+          float br=.5+.5*sin(t*.75+a.b*8.+p.x*.11-p.y*.07),lace=smoothstep(.34,.06,min(b.a,c.a*1.1)),s=vWD.y; float fo=smoothstep(.50,.95,s+.24*br-.12)*(.30+.70*lace)*smoothstep(.02,.3,d); fo=max(fo,smoothstep(.10,.03,abs(s-.30-.38*br))*lace*.45*s); fo=max(fo,smoothstep(.72,.90,a.b*.55+b.b*.45+uWind*.42-.10)*lace*step(.3,uWind)*smoothstep(1.,3.,d));
+          for(int i=0;i<12;i++){ float ag=t-uRip[i].z; if(ag<0.||ag>2.2) continue; float l=length(p-uRip[i].xy); fo=max(fo,uRip[i].w*smoothstep(1.3+ag*1.4,.2,l)*(1.-ag/2.2)*lace*1.2); }
+          fo=clamp(fo,0.,1.)*.9; A=max(A,fr); A=mix(A,1.,fo)*smoothstep(.0,.34,d);
+          float ice=smoothstep(.45,.95,uSnow+s*.2-.25*vn(p*.21)); vec3 ic=mix(vec3(.52,.72,.83),vec3(.86,.93,.97),smoothstep(.35,.7,vn(p*.33)*.6+vn(p*1.3)*.4)); ic=mix(ic,vec3(.95,.98,1.),smoothstep(.05,.0,a.a)*.6);
+          w=mix(w,vec3(.93,.97,.98),fo); w=mix(w,ic,ice); A=mix(A,.97,ice*step(.02,d)); wE=(sk*fr*(1.-fo)*(1.-ice*.75)+gl*(1.-ice*.7))/max(A,.25); diffuseColor=vec4(w,A); } }`)
+      .replace('#include <emissivemap_fragment>', curtain ? '' : 'totalEmissiveRadiance+=wE+diffuseColor.rgb*uFlash*.5;').replace(/WLINE/g, (WL + 0.82).toFixed(2));
   };
   return m;
+}
+// Clouds you could fly through: a layer of soft billows, lit through by the sun, marched one ray per pixel.
+export function cloudMaterial() {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.BackSide, uniforms: Object.assign({ uY: { value: 80 }, uSee: { value: 1 }, uSky2: U.uSky }, U), vertexShader: 'varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: 'precision highp sampler3D; uniform sampler3D uPuff;' + WORLD_U + FAST + CLOUDS + /* glsl */`
+    uniform float uY,uSee; uniform vec3 uSky; varying vec3 vP; const float TH=17.;
+    float dens(vec3 p){ float h=(p.y-uY)/TH; if(h<0.||h>1.) return 0.; float c=cloudCov(p.xz); if(c<.02) return 0.; vec3 q=vec3(p.xz-uDrift*1.06,p.y*1.25).xzy; float n=texture(uPuff,q*.028).r*.68+texture(uPuff,q*.083+.3).r*.32; float pr=smoothstep(0.,.14,h)*smoothstep(1.,.30,h/(.30+.70*c)); return clamp((c*pr-(1.-n)*.70)*3.2,0.,1.); }
+    void main(){ vec3 ro=cameraPosition,rd=normalize(vP-ro); float a=(uY-ro.y)/rd.y,b=(uY+TH-ro.y)/rd.y,t0=max(min(a,b),0.),t1=max(a,b); vec2 o=ro.xz-uCenter; float A=dot(rd.xz,rd.xz),B=dot(o,rd.xz),C=dot(o,o)-uRadius*uRadius,D=B*B-A*C; if(D<0.) discard; D=sqrt(D); t0=max(t0,(-B-D)/A); t1=min(t1,(-B+D)/A); if(t1<=t0) discard;
+      const int N=18; float st=min((t1-t0)/float(N),3.4),t=t0+st*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),T=1.; vec3 col=vec3(0.); float day=1.-uNight, storm=smoothstep(.45,1.,uCloud); float ph=.75+.55*pow(max(dot(rd,uSun),0.),6.);
+      vec3 sc=uSunC*mix(.40,.13,storm)*ph, am=mix(uSky*1.02,vec3(dot(uSky,vec3(.33)))*.72,storm);
+      for(int i=0;i<N;i++){ vec3 p=ro+rd*t; float d=dens(p); if(d>.01){ float rim=smoothstep(uRadius,uRadius-13.,distance(p.xz,uCenter)); d*=rim; float l=dens(p+uSun*2.6)+dens(p+uSun*6.5)*1.5; float li=exp(-l*1.25)*(1.-.45*exp(-d*5.)); float h=(p.y-uY)/TH; vec3 c=sc*li*1.25+am*(.50+.42*h)+vec3(.6,.65,.8)*uFlash*.6; float k=1.-exp(-d*st*.42); col+=c*k*T; T*=1.-k; if(T<.03) break; } t+=st; if(t>t1) break; }
+      float al=(1.-T)*uSee; if(al<.004) discard; gl_FragColor=vec4(col/max(1.-T,.001),al); }` });
 }
 export function strataMaterial() {
   const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'strata';

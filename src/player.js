@@ -28,7 +28,7 @@ export class Player {
     if (!this.reach(h)) { this.dig = null; return 0; } const W = this.w, id = W.get(h.x, h.y, h.z); this.swing = 0.15; this.dir = Math.atan2(h.x + 0.5 - this.x, h.z + 0.5 - this.z);
     if (!this.dig || this.dig.x !== h.x || this.dig.y !== h.y || this.dig.z !== h.z) this.dig = { x: h.x, y: h.y, z: h.z, t: 0 }; this.dig.t += dt * (1 + this.game.home.age * 0.35); const need = BLOCKS[id].hard * 0.26; if (this.dig.t < need) return this.dig.t / need;
     this.dig = null; this.game.emit({ t: 'break', x: h.x, y: h.y, z: h.z, id });
-    if (isLog(id)) for (const t of W.treesNear(h.x, h.z, 1)) if (t.alive && h.y > t.y) { this.game.emit({ t: 'fell', x: t.x, y: t.y, z: t.z, type: t.type }); W.fellTree(t); this.add(B.LOG, 6); return 0; }
+    if (isLog(id)) for (const t of W.treesNear(h.x, h.z, 1)) if (t.alive && h.y > t.y) { this.game.fell(t, t.x + 0.5 - this.x, t.z + 0.5 - this.z); this.add(B.LOG, 6); return 0; }
     const floor = h.y === W.groundAt(h.x, h.z) && h.y <= WL; W.set(h.x, h.y, h.z, floor && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => W.get(h.x + a, h.y, h.z + b) === B.WATER) ? B.WATER : 0); const up = W.get(h.x, h.y + 1, h.z); if (DECO[up]) W.set(h.x, h.y + 1, h.z, 0); if (!DECO[id]) this.add(DROPS[id] ?? id); else if (id === B.CROP3 || id === B.BERRY) this.food = (this.food || 0) + 1; this.touch(h.x, h.z); return 0;
   }
   place(h) {

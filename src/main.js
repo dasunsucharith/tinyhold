@@ -25,7 +25,7 @@ class App {
     this.input(); this.linkMind(); readSave().then((s) => { this.saved = s; this.ui.title(!!s); }).catch(() => this.ui.title(false)); for (let i = 0; i < 40; i++) this.game.step(STEP); requestAnimationFrame((t) => { this.t0 = t; this.loop(t); });
   }
   // ---- sessions
-  use(game) { this.game = game; this.terrain.setWorld(game.world); this.actors.game = game; this.actors.wild.clear(); this.actors.cars = []; this.actors.parts = []; this.linkMind(); }
+  use(game) { this.game = game; this.terrain.setWorld(game.world); this.actors.game = game; this.actors.wild.clear(); this.actors.cars = []; this.actors.parts = []; this.actors.phys.clear(); this.linkMind(); }
   begin(mode, seedText, home) { let seed = 0; if (seedText) for (const c of seedText) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) | 0; else seed = 1 + Math.floor(Math.random() * 99999); this.use(new Game(Math.abs(seed) || 7, null, home)); this.sound.start(); this.setMode(mode); this.ui.start(); this.ui.toast('Tinyhold', this.game.home.year()); }
   resume() { try { this.use(new Game(0, this.saved)); this.sound.start(); this.setMode(this.saved.mode === 'player' ? 'player' : 'god'); this.ui.start(); this.ui.toast(this.game.home.name, `${AGES[this.game.home.age].name}, ${this.game.home.year()}`); } catch (e) { console.error(e); this.ui.toast('That save could not be opened', 'It is untouched. You can still start a new village.'); this.use(new Game(7)); } }
   async save() { if (this.mode === 'title') return false; try { const d = this.game.save(); d.player = this.player?.save(); d.mode = this.mode; await writeSave(d); this.lastSave = performance.now(); return true; } catch (e) { console.error(e); return false; } }
@@ -81,7 +81,7 @@ class App {
     const ev = g.events.splice(0); for (const e of ev) {
       if (e.t === 'log' && e.e.big && !title) { if (this.mode === 'watch' || document.body.classList.contains('cinema')) this.ui.caption(e.e.text); }
       if (e.t === 'age' && e.v === 0 && !title) { this.ui.toast(AGES[e.age].name, `${g.home.name} steps into a new era`, 7); this.focus = e; } else if (e.t === 'disaster') this.focus = e; else if (e.t === 'feast' && !title) this.ui.toast(e.name, e.line, 6); else if (e.t === 'season' && !title) { this.ui.toast(seasonName(g.land, e.s), '', 4); if (this.ui.tab === 'Seasons') this.ui.dock(); }
-    } this.actors.events(ev, title ? null : this.sound);
+    } this.actors.events(ev, title ? null : this.sound, this.terrain);
     // camera
     const kx = (K.has('d') || K.has('arrowright') ? 1 : 0) - (K.has('a') || K.has('arrowleft') ? 1 : 0), kz = (K.has('w') || K.has('arrowup') ? 1 : 0) - (K.has('s') || K.has('arrowdown') ? 1 : 0); if (!title) c.tyaw += ((K.has('q') ? 1 : 0) - (K.has('e') ? 1 : 0)) * dt * 1.7;
     if (title) c.tyaw += dt * 0.045;
@@ -95,8 +95,8 @@ class App {
     const s = U.uSeason.value, k = 1 - Math.exp(-dt * 0.5 * Math.max(1, sp * 0.6)); const w = g.weather, cl = g.world.climate(c.x, c.z), warm = clamp((cl.t - 0.64) / 0.08, 0, 1), want = [0, 1, 2, 3].map((i) => (g.season === i ? 1 : 0) * (1 - warm)); want[g.season === 0 ? 0 : 1] += warm; // hot lands stay green, then turn gold in the dry months
     ['x', 'y', 'z', 'w'].forEach((a, i) => (s[a] += (want[i] - s[a]) * k)); const lie = Math.max(w.snow * (1 - warm), clamp(0.8 - cl.t * 4, 0, 0.5) * (g.season === 1 ? 0 : 1), w.cold > 0.6 ? 0.7 : 0); U.uSnow.value = clamp(U.uSnow.value + (lie - U.uSnow.value) * k, 0, 1); const parch = warm * (cl.m < 0.62 ? [0.1, 0, 0.22, 0.42][g.season] : 0); U.uLush.value += (warm * [0.35, 0.6, 0.1, 0][g.season] - U.uLush.value) * k; this.parch = (this.parch ?? parch) + (parch - (this.parch ?? parch)) * k; U.uHeat.value = Math.max(clamp((w.heat - 0.3) / 0.7, 0, 1), this.parch); U.uWet.value = U.uSnow.value > 0.3 ? 0 : w.wet; U.uRainy.value = w.rain; U.uWind.value = w.wind; U.uCloud.value = w.cloud; U.uTime.value += dt * Math.min(2, Math.max(0.35, sp)); U.uFlash.value = this.actors.flash;
     const p = this.mode === 'player' ? this.player : null; if (p) U.uCut.value.set(p.x, p.y, p.z, 1); else if (!title && c.dist < 60) U.uCut.value.set(c.x, c.y - 1, c.z, 2); else U.uCut.value.w = 0;
-    st.light(title ? 9.4 : g.sunHour, w, U.uCenter.value.x, c.y, U.uCenter.value.y, U.uRadius.value, this.actors.flash, c.dist, s.w); this.actors.update(this.paused ? 0.0001 : dt, { speed: sp, dist: c.dist, y: c.y, yaw: c.yaw, selected: this.sel?.p, player: p });
-    this.cursor(dt, p); st.lens.uniforms.uBlur.value = st.q.blur * (p ? 0.55 : 1); this.ui.frame((x, y, z) => this.project(x, y, z), dt); this.sound.update(g, U.uNight.value > 0.5, c, dt); if (!title) this.discover(dt); st.render();
+    st.light(title ? 9.4 : g.sunHour, w, U.uCenter.value.x, c.y, U.uCenter.value.y, U.uRadius.value, this.actors.flash, c.dist, s.w); this.actors.update(this.paused ? 0.0001 : dt, { speed: sp, dist: c.dist, y: c.y, camY: st.camera.position.y, yaw: c.yaw, selected: this.sel?.p, player: p });
+    this.cursor(dt, p); st.lens.uniforms.uBlur.value = st.q.blur * (p ? 0.55 : 1); this.ui.frame((x, y, z) => this.project(x, y, z), dt); this.sound.update(g, U.uNight.value > 0.5, c, dt); if (!title) this.discover(dt); st.render(); st.reflect(this.terrain);
     if (!title && performance.now() - this.lastSave > 180000) { this.lastSave = performance.now(); this.save(); }
   }
   // The journal fills itself with whatever you come across.

@@ -1,5 +1,12 @@
 # Where things stand
 
+## New in 0.5.0
+
+- Water: rolling waves and fine ripples, depth you can see into, mirrored trees and hills, sun glitter, foam that breathes along the shore, whitecaps in a gale, raindrop rings, wakes behind swimmers, and falls that break into white strands and spray.
+- Clouds: a layer of soft, sunlit billows that drift on the wind, cast moving shadows and show in the water.
+- Trees fall: they lean, creak, topple away from the axe, crash, bounce and shed their leaves, then lie as logs beside the stump.
+- Loose pieces are rigid bodies: rubble tumbles and settles, stone sinks, wood floats.
+
 ## New in 0.4.0
 - Every homeland has its own year: snow in the pines, long rains on the savanna, a monsoon in the rainforest, a short bloom in the desert.
 - Thirteen kinds of weather, from mist and drizzle to thundershowers, dusty wind and snowfall. Snow piles up and melts, rain leaves puddles, rainbows follow showers.

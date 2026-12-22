@@ -45,3 +45,16 @@ export function bakeCards(n = 192) {
   const t = new THREE.DataArrayTexture(d, n, n, L); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 export function bakeNoise() { const d = new Uint8Array(65536); for (let i = 0; i < 65536; i++) d[i] = RT[i] * 255; const t = new THREE.DataTexture(d, 256, 256, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
+
+// Rippled water, tiling: slope in red and green, height in blue, foam cells in alpha.
+export function bakeWater(n = 256) {
+  const d = new Uint8Array(n * n * 4), q = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x / n * 4, Y = y / n * 4, a = fb(X, Y, 2, 3), w = 1 - Math.abs(fb(X, Y, 1, 7) - 0.5) * 3; q[y * n + x] = a * 0.62 + w * 0.38; }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, dx = q[y * n + (x + 1) % n] - q[y * n + (x + n - 1) % n], dy = q[((y + 1) % n) * n + x] - q[((y + n - 1) % n) * n + x], [e] = voro(x / n * 4 + (fb(x / n * 4, y / n * 4, 3) - 0.5) * 0.5, y / n * 4 + (fb(x / n * 4, y / n * 4, 3, 5) - 0.5) * 0.5, 2); d[i * 4] = clamp(127.5 + dx * 1500, 0, 255); d[i * 4 + 1] = clamp(127.5 + dy * 1500, 0, 255); d[i * 4 + 2] = clamp(q[i] * 255, 0, 255); d[i * 4 + 3] = clamp(e * 255, 0, 255); }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+// Billows for the clouds: a tiling block of puffy cells with finer puffs on top.
+export function bakePuff(n = 48) {
+  const d = new Uint8Array(n * n * n), cell = (f, s) => { const P = new Float32Array(f * f * f * 3); for (let i = 0; i < P.length; i++) P[i] = H(i, s, 61); return (x, y, z) => { x *= f; y *= f; z *= f; const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); let m = 9; for (let k = -1; k < 2; k++) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const o = (mod(Z + k, f) * f * f + mod(Y + j, f) * f + mod(X + i, f)) * 3, a = X + i + P[o] - x, b = Y + j + P[o + 1] - y, c = Z + k + P[o + 2] - z, e = a * a + b * b + c * c; if (e < m) m = e; } return 1 - Math.min(1, Math.sqrt(m)); }; }, A = cell(3, 1), C = cell(6, 2), D = cell(12, 3);
+  for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x / n, Y = y / n, Z = z / n; d[(z * n + y) * n + x] = clamp((A(X, Y, Z) * 0.55 + C(X, Y, Z) * 0.3 + D(X, Y, Z) * 0.15) * 1.35, 0, 1) * 255; }
+  const t = new THREE.Data3DTexture(d, n, n, n); t.format = THREE.RedFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+}

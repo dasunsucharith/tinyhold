@@ -25,6 +25,8 @@ export class Game {
   get hour() { return (this.day % 1) * 24; }
   get home() { return this.villages[0]; }
   emit(e) { if (this.events.length < 600) this.events.push(e); }
+  // Down comes a tree: the world forgets it, and whoever is watching sees which way it went.
+  fell(t, dx = 0, dz = 0, wind = false) { if (!t.alive) return; this.emit({ t: 'fell', x: t.x, y: t.y, z: t.z, type: t.type, v: t.v, sap: t.sapling, dx, dz, wind }); this.world.fellTree(t); }
   log(v, text, big) { const e = { id: (this.chronicle.at(-1)?.id ?? 0) + 1, v: v?.id ?? 0, year: v ? v.year() : '', text, big }; this.chronicle.push(e); if (this.chronicle.length > 160) this.chronicle.shift(); if (!v || v.id === 0) this.emit({ t: 'log', e }); }
 
   settle(seed) {
@@ -90,7 +92,7 @@ export class Game {
       if (d.type === 'storm' && (d.next -= dt) < 0 && d.t < d.dur - 4) { d.next = 1.6 + r.next() * 3.4; this.lightning(d.x + r.range(-45, 45), d.z + r.range(-45, 45)); }
       if (d.type === 'hurricane') {
         const k = d.t / d.dur; d.px = d.x + Math.cos(d.a) * 75 * (1 - 2 * k) + Math.sin(d.t * 0.5) * 12; d.pz = d.z + Math.sin(d.a) * 75 * (1 - 2 * k) + Math.cos(d.t * 0.43) * 12;
-        if ((d.next -= dt) < 0) { d.next = 0.35; for (const [v, b] of this.buildingsNear(d.px, d.pz, 13)) if (!r.chance(v.resist('hurricane'))) v.damage(b, 5 + b.age, 'wind'); for (const t of this.world.treesNear(Math.round(d.px), Math.round(d.pz), 7)) if (t.alive && r.chance(0.14)) { this.emit({ t: 'fell', x: t.x, y: t.y, z: t.z, type: t.type, wind: true }); this.world.fellTree(t); } }
+        if ((d.next -= dt) < 0) { d.next = 0.35; for (const [v, b] of this.buildingsNear(d.px, d.pz, 13)) if (!r.chance(v.resist('hurricane'))) v.damage(b, 5 + b.age, 'wind'); for (const t of this.world.treesNear(Math.round(d.px), Math.round(d.pz), 7)) if (t.alive && r.chance(0.14)) this.fell(t, d.pz - t.z, t.x - d.px, true); }
       }
       if (d.type === 'quake' && (d.next -= dt) < 0) { d.next = 0.5; for (const [v, b] of this.buildingsNear(d.x, d.z, 75)) if (!r.chance(v.resist('quake')) && r.chance(0.5)) v.damage(b, 3 + b.age); }
       if (d.type === 'meteor' && d.t >= 3 && !d.hit) { d.hit = true; this.crater(Math.round(d.x), Math.round(d.z)); }
@@ -106,7 +108,7 @@ export class Game {
   crater(x, z) {
     const W = this.world, R = 6, g = W.groundAt(x, z); this.emit({ t: 'boom', x, y: g, z });
     for (const [v, b] of this.buildingsNear(x, z, R + 7)) { v.damage(b, 60, 'fire'); this.ignite({ v, b }); }
-    for (const t of [...W.treesNear(x, z, R + 3)]) if (t.alive) { if (Math.hypot(t.x - x, t.z - z) < R) W.fellTree(t); else this.ignite({ tree: t }); }
+    for (const t of [...W.treesNear(x, z, R + 3)]) if (t.alive) { if (Math.hypot(t.x - x, t.z - z) < R) this.fell(t, t.x - x, t.z - z, true); else this.ignite({ tree: t }); }
     for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const d = Math.hypot(i, j); if (d > R || W.occAt(x + i, z + j) !== FREE || W.isWater(x + i, z + j)) continue; W.setColumn(x + i, z + j, Math.max(WL - 6, W.groundAt(x + i, z + j) - Math.round((1 - (d / R) ** 2) * 5)), d < 2 ? B.EMBER : this.rng.chance(0.5) ? B.CHAR : B.DEEP, true); }
   }
   ignite(o) {
@@ -123,7 +125,7 @@ export class Game {
         if (f.b) { const b = v?.building(f.b); if (b) v.damage(b, r.chance(v.resist('fire') * 0.8) ? 0 : 2 + (b.age < 4 ? 2 : 0), 'fire'); }
         if (r.chance(this.weather.rain > 0.3 ? 0.012 : 0.04 + this.weather.heat * 0.05)) { const R = 9 + this.weather.wind * 6, near = this.buildingsNear(f.x, f.z, R).filter(([, b]) => !b.fire); if (near.length && r.chance(0.5)) { const [q, b] = r.pick(near); if (!r.chance(q.resist('fire'))) this.ignite({ v: q, b }); } else for (const t of this.world.treesNear(f.x, f.z, 8)) if (t.alive && r.chance(0.3)) { this.ignite({ tree: t }); break; } }
       }
-      if (f.str <= 0 || f.t > f.life) { f.out = true; if (f.b) { const b = v?.building(f.b); if (b) { b.fire = 0; b.hurt = true; if (!b.done) v.plan(b); } } else for (const t of this.world.treesNear(f.tx, f.tz, 0)) if (t.alive && f.str > 0) this.world.fellTree(t); }
+      if (f.str <= 0 || f.t > f.life) { f.out = true; if (f.b) { const b = v?.building(f.b); if (b) { b.fire = 0; b.hurt = true; if (!b.done) v.plan(b); } } else for (const t of this.world.treesNear(f.tx, f.tz, 0)) if (t.alive && f.str > 0) this.fell(t); }
     }
     if (this.fires.some((f) => f.out)) this.fires = this.fires.filter((f) => !f.out);
   }
