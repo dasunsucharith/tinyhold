@@ -1,5 +1,14 @@
 # Where things stand
 
+## New in 0.11.0
+
+- Water is a real moving surface. Rings spread, cross each other and bounce off the banks; swimmers, rafts and falling drops leave wakes and ripples. Wind raises waves with sharp crests, small breakers roll in at the shore, and foam breaks into lace.
+- Clouds grow, melt and change shape as they drift. Their tops lean with the wind and their edges fold and fray.
+- Smoke leaves a chimney hot and quick, then cools, spreads, curls and bends with the gusts. Workshops of the machine ages smoke dark, later ones let off white steam, and not every home has a fire lit at once.
+- Everyone has their own walk: stride, arm swing, sway and posture. Feet land heel first and push off from the toes. The old may use a stick, some children skip, and people stroll when they are off to talk.
+- People standing about shift their weight, fold their arms, stretch or look around. Farmers sow, hoe, water and reap with the right tools.
+- Real conversations. People meet, wave or shake hands, take turns to speak while the others look at them and nod, laugh, and say goodbye. What they say depends on the weather, the age, the work in hand and who they are.
+
 ## New in 0.10.0
 
 - Look inside any home, store, workshop, school, shop, tower or power station: click it, or zoom right in. The roof and near walls lift away, and tall buildings can be seen floor by floor.

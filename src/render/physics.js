@@ -7,20 +7,21 @@ import { WL } from '../world/world.js';
 import { surfaceY } from '../world/surface.js';
 import { treeBlocks } from '../world/trees.js';
 import { blockColor, toppleMaterial, U } from './materials.js';
+import { Ripples } from './ripples.js';
 const G = 15, TOP = WL + 0.82, CAP = 460, TREES = 10, rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 const LIGHT = new Uint8Array(256); for (const k in B) if (/LOG|BIRCH|PLANK|TIMBER|THATCH|HIDE|LEAF|PALM|CLOTH|WOOD/.test(k)) LIGHT[B[k]] = 1;
 const RING = new THREE.Color(0xd9b27c), M = new Float32Array(12);
 export class Physics {
   constructor(actors) {
-    this.a = actors; this.bodies = []; this.trees = []; this.stumps = []; this.rip = 0; this.wakeT = 0;
+    this.a = actors; this.bodies = []; this.trees = []; this.stumps = []; this.rip = new Ripples(); this.fr = 1;
     this.slots = Array.from({ length: TREES }, () => ({ home: { value: new THREE.Matrix4() }, turn: { value: new THREE.Matrix4() }, busy: false })); for (const s of this.slots) { s.solid = toppleMaterial(false, s.home, s.turn); s.leaf = toppleMaterial(true, s.home, s.turn); }
   }
   clear() { for (const t of this.trees) this.drop(t); this.trees = []; this.bodies = []; this.stumps = []; }
   get world() { return this.a.game.world; }
-  ring(x, z, s = 0.4) { U.uRip.value[this.rip++ % 12].set(x, z, U.uTime.value, s); }
-  // Small rings around whatever swims, a few a second at most.
-  wake(x, z) { const t = U.uTime.value; if (t - this.wakeT < 0.55 || this.a.dist > 110) return; this.wakeT = t; this.ring(x, z, 0.16); }
-  splash(x, z, s = 1) { this.ring(x, z, Math.min(1, 0.45 * s)); this.a.puff(x, TOP, z, Math.round(10 + 14 * s), DROP, { s: 0.09 + 0.05 * s, up: 3 + 2.4 * s, v: 2.2 + 1.6 * s, spread: 0.4 * s, tall: 0.1, life: 1.2, g: -G }); }
+  ring(x, z, s = 0.4) { this.rip.drop(x, z, 0.32 + s * 0.4, s * 0.9); }
+  // Whatever moves through water pushes it aside, every frame; the bow wave and the wake follow by themselves.
+  wake(x, z, r = 0.42, w = 0.05) { if (this.a.dist < 130) this.rip.drop(x, z, r, w * this.fr); }
+  splash(x, z, s = 1) { this.ring(x, z, Math.min(1, 0.45 * s)); this.a.puff(x, TOP, z, Math.round(10 + 14 * s), DROP, { s: 0.09 + 0.05 * s, up: 3 + 2.4 * s, v: 2.2 + 1.6 * s, spread: 0.4 * s, tall: 0.1, life: 1.2, g: -G }); if (s > 0.7) { this.a.puff(x, TOP, z, Math.round(5 * s), DROP, { s: 0.12 * s, up: 6.5 * s, v: 0.5, spread: 0.25, tall: 0.2, life: 1.6, g: -G }); this.a.puff(x, TOP + 0.2, z, 3, DROP, { k: 0, g: 0.1, up: 1.2, v: 1.6 * s, s: 0.4 * s, grow: 0.7, life: 1, a: 0.5 }); } }
   // ---- loose pieces
   add(x, y, z, sx, sy, sz, id, o = {}) {
     if (this.bodies.length >= CAP) { const i = this.bodies.findIndex((b) => b.sleep); if (i < 0) return null; this.bodies.splice(i, 1); }
@@ -115,6 +116,7 @@ export class Physics {
   // The trunk is sawn where it lies, and the logs roll apart.
   saw(t, at) { const n = Math.max(1, Math.min(6, Math.round((Math.min(t.L, 14) - 1) / 2.1))), h = t.th / 2, sn = Math.sin(h), q = [t.dz * sn, 0, -t.dx * sn, Math.cos(h)]; for (let i = 0; i < n; i++) { const [x, y, z] = at(1.2 + i * 2.1); this.add(x, y + 0.1, z, 0.7 * t.fat, 1.95, 0.7 * t.fat, t.log, { q: q.slice(), vx: rnd(0.7) + t.dz * (i % 2 ? 0.9 : -0.9), vz: rnd(0.7) - t.dx * (i % 2 ? 0.9 : -0.9), vy: 1.1, spin: 0.7, log: true, life: 7 + Math.random() * 3, e: 0.15 }); } }
   update(dt, sp) {
+    this.fr = Math.min(3, dt * 60);
     const A = this.a, h = Math.min(0.05, dt) * Math.min(2, sp), n = h > 0.017 ? Math.ceil(h / 0.017) : 1; for (let i = 0; i < n; i++) { this.trees = this.trees.filter((t) => this.tree(t, h / n)); const m = this.bodies.length; this.bodies = this.bodies.filter((b) => this.step(b, h / n) || (this.gone = b, false)); if (this.bodies.length < m) for (const b of this.bodies) if (b.sleep && b.t < b.life && Math.hypot(b.x - this.gone.x, b.y - this.gone.y, b.z - this.gone.z) < b.R + this.gone.R + 0.2) { b.sleep = false; b.still = 0; } this.meet(h / n); }
     for (const b of this.bodies) { if (!A.inside(b.x, b.z, 0.5)) continue; const k = Math.min(1, (b.life - b.t) / 0.7); turn(b.q, M); M[3] = b.x; M[7] = b.y; M[11] = b.z; if (b.log) { A.l.put(M, 0, 0, 0, b.h[0] * 2 * k, b.h[1] * 2 * k, b.h[2] * 2 * k, b.col, b.mul); for (const s of [-1, 1]) A.l.put(M, 0, s * b.h[1] * k, 0, b.h[0] * 1.7 * k, 0.03, b.h[2] * 1.7 * k, RING); } else (b.light || b.slab ? A.b : A.c).put(M, 0, 0, 0, b.h[0] * 2 * k, b.h[1] * 2 * k, b.h[2] * 2 * k, b.col, b.mul); }
     this.stumps = this.stumps.filter((s) => (s.t += h) < 75); for (const s of this.stumps) { if (!A.inside(s.x, s.z, 1)) continue; const k = Math.min(1, (75 - s.t) / 6), r = s.r * 2; A.l.box(s.x, s.y + 0.27 * k, s.z, r * 1.12, 0.62 * k, r * 1.12, s.col); A.l.box(s.x, s.y + 0.59 * k, s.z, r * 0.94, 0.04, r * 0.94, RING); }

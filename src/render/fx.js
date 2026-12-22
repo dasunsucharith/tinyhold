@@ -15,7 +15,7 @@ export class Fx {
           vec3 sv=(viewMatrix*vec4(uSun,0.)).xyz; float a=k==0?iDat.z*6.283+iDat.y*(iDat.z-.5)*1.6:0.; vSun=vec3(mat2(cos(a),-sin(a),sin(a),cos(a))*sv.xy,sv.z); c.xy+=p; vZ=-c.z; gl_Position=projectionMatrix*c; }`.replace('attribute vec4 iPos', 'uniform vec3 uSun; attribute vec4 iPos'),
       fragmentShader: /* glsl */`precision highp sampler3D; uniform sampler3D uPuff; uniform sampler2D uDepth; uniform float uDeep,uFlash,uNight; uniform vec2 uPix,uNF; uniform vec3 uSunC,uSky; varying vec2 q; varying vec4 vC; flat varying vec4 vD; varying float vZ; flat varying float vS; flat varying vec3 vSun;
         float puff(vec2 p,float s){ return texture(uPuff,vec3(p*.24+vD.z*3.7,s)).r*.55+texture(uPuff,vec3(p*.62+vD.z*9.1,s*1.7)).r*.45; }
-        float body(vec2 p,float s){ float r=dot(p,p); return (1.-r)*1.25-(1.-puff(p,s))*(1.18+.55*vD.y); }
+        float body(vec2 p,float s){ float r=dot(p,p); { float a=(1.-min(r,1.))*(.5+vD.y*2.4)*(vD.z>.5?1.:-1.),n=sin(a),o=cos(a); p=mat2(o,n,-n,o)*p; } return (1.-r)*1.25-(1.-puff(p,s))*(1.18+.55*vD.y); }
         void main(){ int k=int(vD.x+.5); float r=dot(q,q),soft=1.,age=vD.y; if(uDeep>.5){ float d=texture2D(uDepth,gl_FragCoord.xy*uPix).r,z=uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x)); soft=clamp((z-vZ)/(k==0?vS*.75+.05:k==1?vS*.35+.05:.06),0.,1.); }
           if(k==0){ if(r>1.) discard; float s=vD.z*5.+age*.22+vD.w,b=body(q,s),a=smoothstep(.0,.55,b)*vC.a*soft; if(a<.004) discard; float sh=body(q+vSun.xy*.34,s+vSun.z*.03); float li=clamp(.55+(b-sh)*1.7+.25*vSun.z*sqrt(1.-r),.08,1.4);
             vec3 c=vC.rgb*(uSunC*.36*li+mix(uSky,vec3(dot(uSky,vec3(.33))),.45)*(.50+.30*b))+vC.rgb*uFlash*.7; gl_FragColor=vec4(c*a,a); }
