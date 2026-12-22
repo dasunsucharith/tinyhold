@@ -77,5 +77,6 @@ The `low` setting skips stage 2 and all depth reads (`U.uDeep` is 0). Anything n
 
 - `sim/lines.js` surveys, lays and runs railways and ships. A survey reads the shape of the land without generating chunks, bends the route like a steel ruler held at both stations, and keeps every slope under 0.16. `render/lines.js` draws them.
 - `sim/air.js` finds level ground for an airfield, paves it, and plans each flight from stand to stand above the land and the rooftops. One route serves both directions, and a route is planned again when the towns below have grown. `render/flight.js` draws airports, aircraft and the balloons, gliders and stunt planes.
+- `sim/sorties.js` flies the planes over a battle and decides what their bombs and guns hit. `render/airforce.js` draws them, the patrols and the parachutes. Anything quick in the air is handed to `render/motion.js`, which blurs it by its own movement and by how close it is to the camera.
 - `sim/works.js` holds the great works and the chosen goal; `render/works.js` draws the launch pad and the launch.
 - `game.home` is always the first village. `game.seat` is the town the player gives orders to: any village with the same flag. `game.lead()` marks all of them as led. Wars belong to `home`; `realm.cause()` lets an army from a sister town fight them.

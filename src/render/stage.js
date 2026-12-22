@@ -83,5 +83,5 @@ export class Stage {
     U.uMirr.value = this.rt.texture; U.uMirM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
   }
   setMotion(m) { this.motionName = m; localStorage.setItem('th.motion', m); }
-  render(keep) { this.motion.track(SHUTTER[this.motionName], keep); this.f = (this.f || 0) + 1; if (this.f % 2 === 0 || this.f < 5) this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
+  render(keep, fast, focus) { this.motion.track(SHUTTER[this.motionName], keep, fast, focus); this.f = (this.f || 0) + 1; if (this.f % 2 === 0 || this.f < 5) this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
 }

@@ -6,6 +6,7 @@ import { B } from '../world/blocks.js';
 import { AGES, TECH, ROAD, LANES } from './ages.js';
 import { ARMS, SHOT, BLAST, ENGINES, REASONS, TEMPERS, GOVS } from './history.js';
 import { findPath } from './path.js';
+import { airwar, scramble } from './sorties.js';
 import { camp, chase, ranks, lay } from './command.js';
 const key = (a, b) => (a < b ? a + '-' + b : b + '-' + a), pick = (r, l) => l[Math.floor(r.next() * l.length)];
 export const TOWNS = 14; // the most settlements the world has room for
@@ -197,7 +198,7 @@ export class Realm {
   begin(q, d, g) {
     const f = { id: this.next++, x: g.x, z: g.z, ux: g.ux, uz: g.uz, t: 0, a: q.id, b: d.id, va: q.from, vb: d.from, pair: key(q.from, d.from), men: [], eng: [], end: 0, luck: [0, 1].map(() => (this.rng.next() + this.rng.next() - 1) * 0.16), hold: [q.led && q.stance === 'hold', d.led && d.stance === 'hold'] };
     for (const [b, s] of [[q, 0], [d, 1]]) { b.battle = f.id; const far = b.arm > 3 || b.arm === 0 ? 10 : 8, C = this.crew(b), k = s ? -1 : 1; b.start = C.length; C.forEach((p, i) => { const w = Math.min(C.length, 11), row = Math.floor(i / 11), col = (i % 11) - (w - 1) / 2; f.men.push({ p: p.id, v: b.from, s, n: i, hp: 6 + b.arm * 0.4, cd: 0.4 + this.rng.next() * 1.6, gx: g.x + g.ux * k * (far + row * 2.4) - g.uz * col * 1.7, gz: g.z + g.uz * k * (far + row * 2.4) + g.ux * col * 1.7, arm: b.arm }); }); if (b.eng) for (let i = 0; i < b.eng.n; i++) f.eng.push({ k: b.eng.k, s, x: g.x + g.ux * k * (far + 9) - g.uz * (i ? 8 : -6), z: g.z + g.uz * k * (far + 9) + g.ux * (i ? 8 : -6), cd: 2.5 + i, dir: Math.atan2(-g.ux * k, -g.uz * k), hp: 1 }); }
-    this.battles.push(f); const A = this.game.villages[f.va], B = this.game.villages[f.vb]; this.say(A, B, `The armies of ${A.name} and ${B.name} face each other.`, true); this.game.emit({ t: 'battle', x: g.x, z: g.z, y: this.game.world.groundAt(g.x, g.z), a: f.va, b: f.vb });
+    this.battles.push(f); const A = this.game.villages[f.va], B = this.game.villages[f.vb]; scramble(f, A, 0); scramble(f, B, 1); this.say(A, B, `The armies of ${A.name} and ${B.name} face each other.`, true); this.game.emit({ t: 'battle', x: g.x, z: g.z, y: this.game.world.groundAt(g.x, g.z), a: f.va, b: f.vb });
   }
   fight(f, dt) {
     const G = this.game, R = this.rng; f.t += dt; const A = G.villages[f.va], B = G.villages[f.vb], alive = [0, 0], P = []; for (const m of f.men) { const p = G.villages[m.v].person(m.p); P.push(p); if (p && !m.out) alive[m.s]++; }
@@ -216,6 +217,7 @@ export class Realm {
       if (dist <= reach + 0.4 && m.cd <= 0) { m.cd = shot ? 2.2 + R.next() * 1.2 : 0.8 + R.next() * 0.5; const n = f.men[ei], hit = R.next() < (shot ? 0.42 : 0.6) + (m.arm - n.arm) * 0.03 - (f.hold?.[n.s] ? 0.05 : 0) + (!f.hold?.[m.s] && f.t < 11 ? 0.06 : 0) + (f.luck?.[m.s] ?? 0); if (shot) G.emit({ t: 'shot', k: SHOT[m.arm], x: p.x, z: p.z, tx: e.x + (hit ? 0 : (R.next() - 0.5) * 5), tz: e.z + (hit ? 0 : (R.next() - 0.5) * 5), hit }); else G.emit({ t: 'clash', x: (p.x + e.x) / 2, z: (p.z + e.z) / 2, arm: m.arm }); if (hit) this.hurt(n, (1 + m.arm * 0.07) * (m.arm > 3 ? 2.5 : shot ? 1.5 : 1)); }
     }
     if (ready) for (const g of f.eng) { if (g.k === 1 || g.k === 6 || g.k === 8) { const k = g.s ? -1 : 1, adv = Math.sin(f.t * (g.k === 1 ? 0.9 : 0.25)) * (g.k === 1 ? 9 : 4); g.ox ??= g.x; g.oz ??= g.z; const nx = g.ox - f.ux * k * (4 + adv), nz = g.oz - f.uz * k * (4 + adv); if (g.k === 1 && Math.hypot(nx - g.x, nz - g.z) > 0.01) g.dir = Math.atan2(nx - g.x, nz - g.z); g.x = nx; g.z = nz; g.go = true; } if ((g.cd -= dt) > 0) continue; g.cd = g.k === 1 ? 2.4 : 5 + R.next() * 2; const t = f.men.map((n, j) => [n, P[j]]).filter(([n, p]) => n.s !== g.s && !n.out && p); if (!t.length) continue; const [, e] = pick(R, t), tx = e.x + (R.next() - 0.5) * 3, tz = e.z + (R.next() - 0.5) * 3; if (g.k !== 1) { G.emit({ t: 'fire', k: BLAST[g.k], e: g.k, x: g.x, z: g.z, tx, tz }); g.shot = f.t; } for (const [n, p] of t) if (Math.hypot(p.x - (g.k === 1 ? g.x : tx), p.z - (g.k === 1 ? g.z : tz)) < 3) this.hurt(n, 1.5); }
+    if (f.air) airwar(G, f, P, dt, (n, k) => this.hurt(n, k));
     const men = [0, 1].map((s) => f.men.filter((m) => m.s === s).length); for (const s of [0, 1]) if (alive[s] <= men[s] * 0.42 || (f.t > 75 && alive[s] <= alive[1 - s])) { f.won = 1 - s; f.end = 5; G.emit({ t: 'horn', x: f.x, y: 0, z: f.z }); break; }
   }
   // The soldier being played: strikes when told to, at whoever is in reach.

@@ -1,5 +1,6 @@
 // Leading the first village yourself: where to build, what to study, who does what, and armies that go where they are told.
 // It only adds choices. While nobody commands (`v.led` is off) the council decides everything, as it always has.
+import { flies, strike as bombers, STRIKECOST } from './sorties.js';
 import { BLOCKED } from '../world/world.js';
 import { AGES, ROLES, TECH } from './ages.js';
 import { ARMS } from './history.js';
@@ -113,6 +114,8 @@ export function hunt(G, q, e) { if (q.battle) return 'They are fighting'; if (!G
 export function dismiss(G, q) { if (q.battle) return 'They are fighting'; const v = G.villages[q.from]; camp(G, q); q.quit = true; q.state = 'back'; q.path = lay(G, q, v.x + 5, v.z + 3); return ''; }
 const side = (f, q) => (f.a === q.id ? 0 : 1);
 export function stance(G, q, s) { q.stance = s; const f = q.battle && G.realm.battles.find((o) => o.id === q.battle); if (f) (f.hold ??= [false, false])[side(f, q)] = s === 'hold'; }
+// Three bombers in a row, once in each battle.
+export function airstrike(G, q) { const f = q.battle && G.realm.battles.find((o) => o.id === q.battle), v = G.villages[q.from]; if (!f || f.end > 0) return 'There is no battle to help in'; const s = side(f, q); if (!flies(v)) return `${v.name} must study motor cars before anyone can fly`; if (f.called?.[s]) return 'The bombers have already been called'; if (v.wood < STRIKECOST.wood || v.stone < STRIKECOST.stone) return `Bombers need ${STRIKECOST.wood} wood and ${STRIKECOST.stone} stone`; v.wood -= STRIKECOST.wood; v.stone -= STRIKECOST.stone; bombers(f, v, s); G.emit({ t: 'horn', x: f.x, y: 0, z: f.z }); return ''; }
 export function fallBack(G, q) { const f = q.battle && G.realm.battles.find((o) => o.id === q.battle); if (!f || f.end > 0) return; f.won = 1 - side(f, q); f.end = 5; G.emit({ t: 'horn', x: f.x, y: 0, z: f.z }); }
 // Chasing an enemy column. Returns the enemy once it is close enough to fight.
 export function chase(G, q, dt) {

@@ -102,7 +102,7 @@ export class Actors {
   events(list, sound, terrain) {
     this.snd = sound;
     const F = this.phys; for (const e of list) {
-      this.war.event(e, sound);
+      this.war.event(e, sound); this.flying.force.event(e, this.war);
       if (e.x !== undefined && !this.inside(e.x, e.z, -20)) continue;
       switch (e.t) {
         case 'place': this.puff(e.x + 0.5, e.y + 0.5, e.z + 0.5, 1, blockColor[e.id], { s: 0.2, life: 0.5 }); sound?.tick('place'); break;
