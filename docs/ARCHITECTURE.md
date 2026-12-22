@@ -5,7 +5,7 @@
 | World | `src/world/` | Endless seeded terrain in 32x32 column chunks, 96 high. Only changed chunks are saved. |
 | Simulation | `src/sim/` | Time, weather, disasters, villages. Fixed 0.1 s steps. No graphics code, so it also runs in Node. |
 | Drawing | `src/render/` | Terrain streaming, shaders, lighting, lens, and every moving thing. |
-| Player | `src/player.js` | Walking mode: movement, digging, placing, crafting, giving. |
+| Command | `src/sim/command.js` | Strategy mode: placing, research queue, work shares, orders to people, led armies, aims. |
 | App | `src/main.js`, `src/ui/` | Modes, camera, input, interface. |
 | Desktop | `electron/` | Window and the encrypted OpenRouter key. |
 

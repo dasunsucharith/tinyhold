@@ -15,6 +15,7 @@ const HIM = 'Bram Oren Tavi Hugo Kiran Aldo Finn Joss Milo Nuwan Rafe Sten Theo 
 const KIN = 'Alder Brook Cobble Dell Ember Fenn Hollow Larch Marsh Oakes Pebble Quill Reed Stone Thorne Vale Wick Yarrow Barley Heath Moss Perch'.split(' ');
 export const JOBS = { build: 'Builder', wood: 'Woodcutter', stone: 'Quarry worker', food: 'Farmer', learn: 'Scholar', guard: 'Watch', child: 'Child' };
 import { TURF } from './lands.js';
+import { MOST, wanted, nextStudy, obey, share } from './command.js';
 import { planTown, built, span, wayAt, tileKey } from './streets.js';
 const ROADSET = new Set([...ROAD, ...LANES]);
 
@@ -194,8 +195,8 @@ export class Village {
     return null;
   }
   costOf(role) { const R = ROLES[role], k = 1 + this.age * 0.55; return { wood: Math.round(R.wood * k), stone: Math.round(R.stone * k) }; }
-  start(role) {
-    const s = this.findSite(role); if (!s) { (this.noRoom ??= {})[role] = this.game.time + 90; (this.tight ??= {})[role] = (this.tight?.[role] ?? 0) + 1; return null; } if (this.tight) this.tight[role] = 0;
+  start(role, s = this.findSite(role)) {
+    if (!s) { (this.noRoom ??= {})[role] = this.game.time + 90; (this.tight ??= {})[role] = (this.tight?.[role] ?? 0) + 1; return null; } if (this.tight) this.tight[role] = 0;
     const c = this.costOf(role); this.wood -= c.wood; this.stone -= c.stone;
     const W = this.w, hs = []; for (let j = 0; j < s.d; j++) for (let i = 0; i < s.w; i++) hs.push(W.groundAt(s.x + i, s.z + j)); hs.sort((a, b) => a - b);
     const y = Math.max(WL + 1, hs[hs.length >> 1]);
@@ -231,7 +232,7 @@ export class Village {
   raze(b, next) {
     this.setStage(b, 0); b.raze = true; b.done = false; b.first = false; b.repair = false; b.prev = null; b.moved = this.game.time; const c = this.costOf(b.role); this.wood += c.wood * 0.25; this.stone += c.stone * 0.25;
     let room = next?.role === 'home' ? HOME_CAP[next.age] - this.residents(next) : 0; for (const p of this.people) if (p.home === b.id) { p.home = room-- > 0 ? next.id : 0; if (p.hidden) { p.hidden = false; p.task = null; p.path = null; } if (!p.home) this.findHome(p); }
-    this.plan(b); if (b.role === 'home' || b.role === 'learn' || b.role === 'trade') this.log(`The old ${ROLES[b.role].label[b.age].toLowerCase()} comes down to make room for a street.`); this.effects();
+    this.plan(b); if (b.role === 'home' || b.role === 'learn' || b.role === 'trade') this.log(`The old ${ROLES[b.role].label[b.age].toLowerCase()} comes down${next === 'asked' ? '' : ' to make room for a street'}.`); this.effects();
   }
   // Do all the work on a building at once.
   hasten(b) { for (let t = 0; t < 4 && !b.done && this.buildings.includes(b); t++) { for (const [x, y, z, id] of b.ops.slice(b.oi)) this.w.set(x, y, z, id); b.oi = b.ops.length; this.complete(b); } }
@@ -282,7 +283,7 @@ export class Village {
     for (const role of Object.keys(ROLES)) {
       const R = ROLES[role]; if (this.noRoom?.[role] > this.game.time || this.age < R.min || (R.tech && !this.has(R.tech))) continue;
       if (role === 'wonder' && (this.buildings.some((b) => b.wage === this.age) || this.openTechs().length > 1)) continue;
-      const max = { home: 34, farm: 9, store: 3, craft: 3, learn: 4, guard: 3, trade: 3, park: 4, green: 3, power: 2, wonder: 9 }[role]; if (this.count(role) >= max) continue;
+      if (this.count(role) >= MOST[role]) continue;
       const c = this.costOf(role); o.push({ id: role, label: R.label[this.age], cost: c, afford: can(role), have: this.count(role) });
     }
     const old = this.buildings.filter((b) => b.done && b.twin === undefined && b.age < this.age && b.role !== 'wonder').sort((a, b) => a.age - b.age)[0];
@@ -298,19 +299,19 @@ export class Village {
   apply(d, fromMind) {
     const opt = this.options().find((o) => o.id === d.build && o.afford);
     if (opt && opt.id === 'upgrade') { const b = this.building(opt.target); if (b) this.renew(b); } else if (opt && opt.id !== 'wait') { const b = this.start(opt.id); if (b && opt.id === 'wonder') this.log(`Work begins on the ${ROLES.wonder.label[this.age]}.`, true); }
-    if (!this.study) { const t = this.openTechs().find((q) => q.key === d.study) ?? this.openTechs()[0]; if (t) this.study = { key: t.key, got: 0 }; else if (this.age === 8) this.study = { key: 'beyond', got: 0 }; }
+    if (!this.study && this.led && wanted(this)) nextStudy(this); if (!this.study) { const t = this.openTechs().find((q) => q.key === d.study) ?? this.openTechs()[0]; if (t) this.study = { key: t.key, got: 0 }; else if (this.age === 8) this.study = { key: 'beyond', got: 0 }; }
     if (['balanced', 'food', 'wood', 'stone', 'learn', 'build'].includes(d.focus)) this.focus = d.focus;
     if (d.say && d.say !== this.lastSay) { this.lastSay = d.say; if (fromMind) this.log(`Council: "${d.say}"`); }
   }
   allocate() {
-    const grown = this.people.filter((p) => !this.isChild(p) && !p.band), n = grown.length, f = this.decree ?? this.focus, days = this.food / Math.max(1, this.pop), sites = this.buildings.filter((b) => !b.done || b.hurt).length;
+    const sent = (p) => this.led && p.order?.job; for (const p of this.people) if (sent(p) && !p.band) p.job = p.order.job; const grown = this.people.filter((p) => !this.isChild(p) && !p.band && !sent(p)), n = grown.length, f = this.decree ?? this.focus, days = this.food / Math.max(1, this.pop), sites = this.buildings.filter((b) => !b.done || b.hurt).length;
     const w = { build: sites ? 0.24 + Math.min(0.2, sites * 0.04) : 0.05, food: days < 3 ? 0.55 : days < 8 ? 0.32 : days < 16 ? 0.18 : days < 30 ? 0.08 : 0.02, wood: this.wood < 30 + this.age * 25 ? 0.24 : this.wood > 260 + this.age * 90 ? 0.04 : 0.14, stone: this.stone < 20 + this.age * 25 ? 0.2 : this.stone > 260 + this.age * 90 ? 0.03 : 0.11, learn: 0.17 + this.count('learn', true) * 0.03, guard: this.count('guard', true) ? 0.03 : 0 };
     const yr = WORK(this.land, this.game.season); for (const k in yr) if (days > 3 || yr[k] > 1) w[k] *= yr[k]; if (this.wood < this.pop * 1.5 && HEARTH(this.land, 3, this.age)) w.wood *= 1.8;
     if (f !== 'balanced' && w[f] !== undefined) w[f] *= 2;
-    const sum = Object.values(w).reduce((a, b) => a + b, 0), want = {}; let left = n;
-    for (const k in w) { want[k] = Math.floor(n * w[k] / sum); left -= want[k]; }
+    const own = this.led && this.staff, sum = Object.values(w).reduce((a, b) => a + b, 0), want = own ? share(this, n) : {}; let left = own ? 0 : n;
+    if (!own) for (const k in w) { want[k] = Math.floor(n * w[k] / sum); left -= want[k]; }
     for (const k of ['food', 'learn', 'build', 'wood', 'stone', 'food']) if (left > 0) { want[k]++; left--; }
-    while (left-- > 0) want.food++;
+    if (!own) while (left-- > 0) want.food++;
     const free = []; for (const p of grown) if (want[p.job] > 0) want[p.job]--; else free.push(p);
     for (const p of free) for (const k in want) if (want[k] > 0) { want[k]--; p.job = k; p.task = null; break; }
     for (const p of this.people) if (this.isChild(p)) p.job = 'child'; else if (p.job === 'child') p.job = 'food';
@@ -321,7 +322,7 @@ export class Village {
     const G = this.game, day = dt / G.DAY;
     this.layRoad(dt); if ((this.tTown = (this.tTown ?? 3) - dt) < 0) { this.tTown = 1; planTown(this); }
     if ((this.tAlloc -= dt) < 0) { this.tAlloc = 5; this.allocate(); this.tryAdvance(); const lost = this.buildings.find((b) => !b.done && b.first && !b.fire && G.time - (b.moved ?? G.time) > 4 * G.DAY); if (lost) this.abandon(lost); this.effects(); for (const p of this.people) if (!p.home || !this.building(p.home)) { p.home = 0; this.findHome(p); } }
-    if ((this.tCouncil -= dt) < 0) { this.tCouncil = 7; if (this.buildings.filter((b) => !b.done).length < 1 + Math.floor(this.pop / 14)) this.council(); else if (!this.study) this.apply({ build: 'wait', study: localDecide(this).study }, false); }
+    if ((this.tCouncil -= dt) < 0) { this.tCouncil = this.led && !this.helper ? 1 : 7; if (this.led && !this.helper) nextStudy(this); else if (this.buildings.filter((b) => !b.done).length < 1 + Math.floor(this.pop / 14)) this.council(); else if (!this.study) this.apply({ build: 'wait', study: localDecide(this).study }, false); }
     if ((this.tDay -= dt) < 0) { this.tDay = G.DAY; this.daily(); }
     for (const p of this.people) this.eat(p, day);
     if (this.trial) this.stepTrial(dt); this.armory(dt); if ((this.tRule = (this.tRule ?? 2) - dt) < 0) { this.tRule = 5; this.rule(5 / G.DAY); } if (this.rally && G.time > this.rally.till) this.rally = null;
@@ -396,7 +397,8 @@ export class Village {
     const r = this.rng, W = this.w, set = (t, x, z, near) => { if (!this.go(p, x, z, near)) return false; p.task = t; return true; };
     if (p.carry) { const s = this.buildings.find((b) => b.role === 'store' && b.done); let x = this.x, z = this.z, n = 4; if (s) { const d = this.plansOf(s).door; x = s.x + d[0]; z = s.z + d[1]; n = 1; } p.thought = `Carrying ${p.carry.k} home`; if (set({ k: 'drop', t: 0.6 }, x, z, n)) return true; this.drop(p); }
     if (this.game.fires.length && !this.isChild(p)) { const f = this.game.fires.find((q) => q.v === this.id); if (f && set({ k: 'douse', t: 1.2, act: 'pour', fire: f, face: [f.x, f.z] }, f.x, f.z, f.b ? 6 : 3)) { p.thought = 'Water! Bring water!'; return true; } }
-    const G = this.game, air = G.weather, kid = this.isChild(p);
+    const G = this.game, air = G.weather, kid = this.isChild(p), duty = this.led && !kid && p.order && hour < 19.5; if (duty && obey(this, p, set)) return true;
+    if (!duty || !p.order) {
     if (G.feast && this.food > this.pop * 2 && p.id % 6) { // everyone gathers in a ring
       const n = p.id * 2.4, d = 4 + (p.id % 4) * 1.7, x = Math.round(this.x + Math.cos(n) * d), z = Math.round(this.z + Math.sin(n) * d); p.thought = r.pick([`Happy ${G.feast.name}!`, 'Dance with me', 'Eat, eat!', 'Sing it again']);
       if (W.occAt(x, z) !== BLOCKED && set({ k: 'feast', t: 3 + r.next() * 3, act: r.chance(0.6) ? 'dance' : r.chance(0.5) ? 'cheer' : 'talk', face: [this.x, this.z] }, x, z, 1)) return true;
@@ -420,10 +422,11 @@ export class Village {
       const a = r.next() * 6.283, d = 2.5 + r.next() * (this.isChild(p) ? 9 : 3), x = Math.round(this.x + Math.cos(a) * d), z = Math.round(this.z + Math.sin(a) * d); p.thought = this.isChild(p) ? r.pick(['Catch me!', 'I found a beetle', 'When I grow up...']) : r.pick(['Good evening', 'Did you hear the news?', 'My feet hurt', ...LINES(this.game, this.land), ...LINES(this.game, this.land)]); if (p.chill) p.thought = 'We are out of firewood';
       if (W.occAt(x, z) !== BLOCKED && set({ k: 'chat', t: 2 + r.next() * 5, act: !kid && this.age < 3 && air.cold > 0.15 ? 'warm' : r.chance(0.3) ? 'cheer' : 'talk', face: [this.x, this.z] }, x, z, 0)) return true;
     }
+    }
     // work and rest under a roof: a bite at home at noon, a turn at the bench, the counter or the watch room
     const go = (b, t, thought, k = 'idle') => { if (!b?.done || b.fire || !this.plansOf(b).room) return false; const d = this.plansOf(b).door; if (!set({ k, t, act: 'think', in: b.id }, b.x + d[0], b.z + d[1], 1)) return false; p.thought = thought; return true; }, at = (role) => { const L = this.buildings.filter((b) => b.role === role && b.done && !b.fire); return L.length ? L[p.id % L.length] : null; };
-    if (this.age > 0 && hour > 11.8 && hour < 13.4 && r.chance(0.16) && go(this.building(p.home), 9 + r.next() * 6, r.pick(['Home for a bite', 'Something smells good', 'Put the pot on']))) return true;
-    if (!kid && r.chance(0.07) && go(at(['store', 'trade', 'craft', 'power'][p.id % 4]), 12 + r.next() * 8, ['Counting the stores', 'Who is next?', 'It only needs sanding', 'Keep the pressure up'][p.id % 4])) return true;
+    if (!p.order && this.age > 0 && hour > 11.8 && hour < 13.4 && r.chance(0.16) && go(this.building(p.home), 9 + r.next() * 6, r.pick(['Home for a bite', 'Something smells good', 'Put the pot on']))) return true;
+    if (!kid && !p.order && r.chance(0.07) && go(at(['store', 'trade', 'craft', 'power'][p.id % 4]), 12 + r.next() * 8, ['Counting the stores', 'Who is next?', 'It only needs sanding', 'Keep the pressure up'][p.id % 4])) return true;
     switch (p.job) {
       case 'build': {
         const hurt = this.buildings.find((b) => b.hurt && !b.fire && b.done); if (hurt) { hurt.hurt = false; if (this.plan(hurt)) { hurt.done = false; hurt.repair = true; } }
@@ -444,7 +447,7 @@ export class Village {
     }
     // food is everyone's fallback
     const farms = this.buildings.filter((b) => b.role === 'farm' && b.done && !b.fire && (YIELD[this.land][this.game.season] > 0.3 || b.age >= 7 || b.grow >= 1));
-    if (farms.length && r.chance(0.9)) { const b = farms[(p.id + r.int(0, 1)) % farms.length], cs = this.plansOf(b).crops, c = r.pick(cs); p.thought = b.grow > 0.8 ? 'Harvest time' : 'Tending the rows'; if (set({ k: 'tend', t: 3, act: b.grow >= 1 ? 'reap' : b.grow < 0.12 ? 'sow' : r.chance(0.5) ? 'hoe' : 'water', b: b.id }, b.x + c[0], b.z + c[2], 1)) return true; }
+    if (farms.length && r.chance(0.9)) { const b = (duty && farms.find((q) => q.id === p.order?.b)) || farms[(p.id + r.int(0, 1)) % farms.length], cs = this.plansOf(b).crops, c = r.pick(cs); p.thought = b.grow > 0.8 ? 'Harvest time' : 'Tending the rows'; if (set({ k: 'tend', t: 3, act: b.grow >= 1 ? 'reap' : b.grow < 0.12 ? 'sow' : r.chance(0.5) ? 'hoe' : 'water', b: b.id }, b.x + c[0], b.z + c[2], 1)) return true; }
     if (this.age < 6 && r.chance(farms.length ? 0.35 : 0.6)) { const s = this.bank(); if (s && set({ k: 'fish', t: 5, act: 'fish', face: s.w }, s.x, s.z, 0)) { p.thought = air.snow > 0.45 ? 'Fishing through the ice' : r.pick(['Quiet, they are biting', 'A big one this time']); return true; } }
     for (let i = 0; i < 5; i++) { const a = r.next() * 6.283, d = 14 + r.next() * 26, x = Math.round(this.x + Math.cos(a) * d), z = Math.round(this.z + Math.sin(a) * d); if (W.occAt(x, z) || W.isWater(x, z)) continue; p.thought = 'Berries, mushrooms, anything'; if (set({ k: 'forage', t: 3.5, act: 'dig' }, x, z, 1)) return true; }
     return false;

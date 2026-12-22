@@ -1,5 +1,15 @@
 # Where things stand
 
+## New in 0.14.0
+
+- **Lead your people**, a strategy game. You place every building, line up research, decide how many people do each kind of work, and can let the council help.
+- Choose one person or drag a frame around many, then right-click: cut these trees, build this, work that field, fish here, stand there. They keep to it until released.
+- Raise up to three armies. They camp with tents and a fire, march where they are sent, chase enemy columns, defend the village and attack towns. Charge, hold the line or fall back during a battle.
+- Wars you lead end on your terms: take the town, take tribute, or ask for nothing. Enemies answer with attacks of their own.
+- Aims to play for, in the World panel.
+- **Play as the god** is now the calm game. New worlds begin without wars; Settings can switch them on.
+- Walking among them is gone. Saves from that mode open in the strategy game.
+
 ## New in 0.13.0
 
 - Cinematic motion blur when the camera pans, turns or zooms. Near things streak more than far ones, whoever the camera follows stays sharp, and it looks the same at any frame rate. Settings has Off, Soft, Cinematic and Strong.
@@ -95,7 +105,7 @@ Endless world, nine ages, 34 inventions, nine wonders, neighbour villages, famil
 - One save slot.
 - There are two neighbour villages, and they stop growing at 46 people.
 - Armies cross rivers on rafts; there are no sea battles.
-- The player cannot join a battle in walking mode.
+- Only the first village takes orders. Other towns under your flag still run themselves.
 - Walking mode has no hunger, health or enemies.
 - The city holds up to 150 people.
 - The OpenRouter mind has not been tried with a real key yet.

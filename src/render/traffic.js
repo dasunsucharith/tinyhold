@@ -46,7 +46,7 @@ export class Traffic {
       const mine = a.cars.filter((c) => c.v === v), want = Math.min(v.age < 6 ? 5 : 14, Math.round(n.lanes.length * (v.age < 6 ? 0.25 : 0.62)), 2 + (v.pop / 9 | 0));
       if (mine.length < want) { const l = n.lanes[(Math.random() * n.lanes.length) | 0], s = 12 + Math.random() * (l.len - 24); if (!mine.some((c) => c.lane === l && Math.abs(c.s - s) < 11)) a.cars.push({ v, lane: l, s, u: 0, x: l.x + l.dx * s, z: l.z + l.dz * s, dir: Math.atan2(l.dx, l.dz), side: 0, c: (Math.random() * 8) | 0, id: Math.random(), y: undefined }); } else if (mine.length > want + 1) a.cars.splice(a.cars.indexOf(mine[0]), 1);
       // whoever is on the road, or about to step on to a crossing
-      const W = G.world, feet = []; for (const p of v.people) { if (p.hidden || p.in || p.band) continue; const X = Math.floor(p.x), Z = Math.floor(p.z), nx = p.path?.[p.pi + 1] ?? p.path?.[p.pi]; if (wayAt(W, X, Z) % 2 || (nx && wayAt(W, nx[0], nx[1]) % 2)) feet.push(p); } if (view.player) feet.push(view.player); v.feet = feet;
+      const W = G.world, feet = []; for (const p of v.people) { if (p.hidden || p.in || p.band) continue; const X = Math.floor(p.x), Z = Math.floor(p.z), nx = p.path?.[p.pi + 1] ?? p.path?.[p.pi]; if (wayAt(W, X, Z) % 2 || (nx && wayAt(W, nx[0], nx[1]) % 2)) feet.push(p); } v.feet = feet;
       v.hold = {}; for (const c of mine) if (c.hold) v.hold[c.hold] = c.lane;
     }
     for (const c of a.cars) if (c.lane) this.drive(c, dt);
