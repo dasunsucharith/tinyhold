@@ -3,6 +3,7 @@ import { Rng, clamp, hash2 } from '../core/noise.js';
 import { World, WL, CS, FREE } from '../world/world.js';
 import { B, DECO } from '../world/blocks.js';
 import { Village } from './village.js';
+import { Realm } from './realm.js';
 
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 export const DISASTERS = {
@@ -19,6 +20,7 @@ export class Game {
     this.time = this.DAY * 0.3; this.season = 0; this.seasonT = 0; this.events = []; this.fires = []; this.disasters = []; this.chronicle = [];
     this.weather = { rain: 0, wind: 0.15, cloud: 0.15, cold: 0, heat: 0, quake: 0, fog: 0, dust: 0, snow: 0, wet: 0, snowing: false }; this.sky = { kind: 'fair', left: this.DAY * 0.7, bow: 0 }; this.snowmen = []; this.feast = null; this.feasted = -1;
     this.trouble = 'calm'; this.seen = { a: {}, l: {} }; this.mindEvery = 45; this.askMind = null; this.villages = []; this.rng = new Rng((seed || 1) * 7 + 3); this.tick = 0; this.lockSeason = false;
+    this.realm = new Realm(this, load?.realm);
     if (load) this.restore(load); else this.settle(seed);
   }
   get day() { return this.time / this.DAY; }
@@ -48,6 +50,7 @@ export class Game {
     if (!this.lockSeason) { this.seasonT += dt; if (this.seasonT > this.DAY * this.SEASON_DAYS) { this.seasonT = 0; this.season = (this.season + 1) % 4; this.sky.left = Math.min(this.sky.left, 6); this.emit({ t: 'season', s: this.season }); } }
     this.stepWeather(dt); this.stepDisasters(dt); this.stepFires(dt);
     for (const v of this.villages) if (v.id === 0) v.step(dt); else if ((this.tick + v.id) % 3 === 0) v.step(dt * 3);
+    this.realm.step(dt);
     if (this.tick % 20 === 0) { const v = this.home; const k = (this.tick / 20) % 81, cx = (v.x >> 5) + (k % 9 | 0) - 4, cz = (v.z >> 5) + Math.floor(k / 9) - 4; this.world.regrow(cx, cz, dt * 20 * 81, this.season === 3 ? 0.3 : 1); }
     if (this.trouble !== 'calm' && this.day > 5 && !this.disasters.length && this.tick % 100 === 0 && this.rng.chance(dt * 100 / this.DAY * (this.trouble === 'harsh' ? 0.4 : 0.11))) { const s = this.season, pool = s === 3 ? ['blizzard', 'blizzard', 'quake'] : s === 1 ? ['drought', 'wildfire', 'storm', 'hurricane'] : ['storm', 'hurricane', 'quake', 'storm']; this.unleash(this.rng.pick(pool)); }
   }
@@ -143,6 +146,6 @@ export class Game {
   }
   welcome() { const v = this.home; v.arrive(3); }
 
-  save() { const o = { world: this.world.save(), villages: this.villages.map((v) => v.save()) }; for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'player', 'seen']) o[k] = this[k]; return structuredClone(o); }
-  restore(d) { for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'player', 'seen']) if (d[k] !== undefined) this[k] = d[k]; this.villages = d.villages.map((v) => Village.load(this, v)); for (const v of this.villages) for (const b of v.buildings) if (b.fire) { b.fire = 0; b.hurt = true; } }
+  save() { const o = { world: this.world.save(), villages: this.villages.map((v) => v.save()), realm: this.realm.save() }; for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'player', 'seen']) o[k] = this[k]; return structuredClone(o); }
+  restore(d) { for (const k of ['time', 'season', 'seasonT', 'trouble', 'chronicle', 'sky', 'weather', 'snowmen', 'feasted', 'player', 'seen']) if (d[k] !== undefined) this[k] = d[k]; this.villages = d.villages.map((v) => Village.load(this, v)); const at = new Set(this.realm.bands.map((b) => b.id)); for (const v of this.villages) for (const p of v.people) if (p.band && !at.has(p.band)) { p.band = 0; p.hidden = false; } for (const v of this.villages) for (const b of v.buildings) if (b.fire) { b.fire = 0; b.hurt = true; } }
 }

@@ -1,5 +1,14 @@
 # Where things stand
 
+## New in 0.6.0
+
+- People are sculpted: real proportions, faces that blink and speak, hands, hair, folded cloth, and dress by age and land. Birds have feathered wings, tails and beaks in 24 kinds, and peck, perch and burst into flight. Animals have fuller bodies and legs.
+- Politics: every village has a leader with a character and a policy, and a kind of rule that changes with the ages, from a council of elders to parliaments and open assemblies. There are elections, protests, revolutions, and moments from history.
+- Neighbours: envoys, gifts, trade wagons, shared inventions, alliances, quarrels, summits. A World panel shows it all and lets the player answer.
+- Wars: real villagers march, fight in formation and come home. Eighteen weapons, two for every age, from flint spears to walking guardians. No blood; most of the fallen get up again.
+- Inventions are tried out in public first. Some fail, harmlessly, and are tried again.
+- Settings: how often wars happen (never, now and then, often), and whether your own people may start one.
+
 ## New in 0.5.0
 
 - Water: rolling waves and fine ripples, depth you can see into, mirrored trees and hills, sun glitter, foam that breathes along the shore, whitecaps in a gale, raindrop rings, wakes behind swimmers, and falls that break into white strands and spray.
@@ -29,13 +38,15 @@ Endless world, nine ages, 34 inventions, nine wonders, neighbour villages, famil
 
 ## Known limits
 - One save slot.
-- Neighbour villages grow on their own but do not yet trade, visit or fight.
+- There are two neighbour villages, and they stop growing at 46 people.
+- Armies cross rivers on rafts; there are no sea battles.
+- The player cannot join a battle in walking mode.
 - Walking mode has no hunger, health or enemies.
 - The city holds up to 150 people.
 - The OpenRouter mind has not been tried with a real key yet.
 
 ## Next ideas
-1. Trade, visits and rivalry between villages.
+1. More villages that found new towns of their own.
 2. Goals and danger in walking mode.
 3. Trains, boats and a railway line between villages.
 4. Compare minds: run the same seed with two models and show the difference.

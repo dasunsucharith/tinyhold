@@ -25,7 +25,7 @@ class App {
     this.input(); this.linkMind(); readSave().then((s) => { this.saved = s; this.ui.title(!!s); }).catch(() => this.ui.title(false)); for (let i = 0; i < 40; i++) this.game.step(STEP); requestAnimationFrame((t) => { this.t0 = t; this.loop(t); });
   }
   // ---- sessions
-  use(game) { this.game = game; this.terrain.setWorld(game.world); this.actors.game = game; this.actors.wild.clear(); this.actors.cars = []; this.actors.parts = []; this.actors.phys.clear(); this.linkMind(); }
+  use(game) { this.game = game; this.terrain.setWorld(game.world); this.actors.game = game; this.actors.wild.clear(); this.actors.cars = []; this.actors.parts = []; this.actors.phys.clear(); this.actors.war.clear(); this.linkMind(); }
   begin(mode, seedText, home) { let seed = 0; if (seedText) for (const c of seedText) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) | 0; else seed = 1 + Math.floor(Math.random() * 99999); this.use(new Game(Math.abs(seed) || 7, null, home)); this.sound.start(); this.setMode(mode); this.ui.start(); this.ui.toast('Tinyhold', this.game.home.year()); }
   resume() { try { this.use(new Game(0, this.saved)); this.sound.start(); this.setMode(this.saved.mode === 'player' ? 'player' : 'god'); this.ui.start(); this.ui.toast(this.game.home.name, `${AGES[this.game.home.age].name}, ${this.game.home.year()}`); } catch (e) { console.error(e); this.ui.toast('That save could not be opened', 'It is untouched. You can still start a new village.'); this.use(new Game(7)); } }
   async save() { if (this.mode === 'title') return false; try { const d = this.game.save(); d.player = this.player?.save(); d.mode = this.mode; await writeSave(d); this.lastSave = performance.now(); return true; } catch (e) { console.error(e); return false; } }
@@ -36,6 +36,7 @@ class App {
     this.ui.mode(); this.ui.dock();
   }
   setSpeed(v) { this.speed = v; }
+  look(x, z, dist = 90) { if (this.mode === 'player') return; this.follow = false; Object.assign(this.cam, { tx: x, tz: z, tdist: dist, tpitch: 0.5 }); if (Math.hypot(this.cam.x - x, this.cam.z - z) > 160) Object.assign(this.cam, { x, z }); if (this.speed > 2) this.speed = 2; }
   cinema(on) { document.body.classList.toggle('cinema', on); if (on) this.ui.caption('Press H to bring the interface back'); }
   quality(q) { localStorage.setItem('th.quality', q); this.stage.setQuality(q); this.terrain.decoDist = this.stage.q.deco; }
   select(s) { this.sel = s; this.follow = false; this.ui?.who(s); }
@@ -66,11 +67,11 @@ class App {
   director(dt) {
     const g = this.game, v = g.home, c = this.cam; this.shotT -= dt; const ev = this.focus; this.focus = null;
     if (ev || this.shotT < 0) {
-      const site = v.buildings.find((b) => !b.done), dis = g.disasters[0], out = v.people.filter((p) => !p.hidden), r = Math.random(); this.track = null; this.spin = (Math.random() < 0.5 ? -1 : 1) * (0.03 + Math.random() * 0.03);
-      if (ev?.t === 'age') Object.assign(c, { tx: v.x, tz: v.z, tdist: 170, tpitch: 0.62 }), (this.shotT = 13); else if (dis) Object.assign(c, { tx: lerp(v.x, dis.px ?? dis.x, 0.5), tz: lerp(v.z, dis.pz ?? dis.z, 0.5), tdist: 130, tpitch: 0.5 }), (this.shotT = 12);
+      const site = v.buildings.find((b) => !b.done), dis = g.disasters[0], fight = g.realm.battles[0], out = v.people.filter((p) => !p.hidden), r = Math.random(); this.track = null; this.spin = (Math.random() < 0.5 ? -1 : 1) * (0.03 + Math.random() * 0.03);
+      if (ev?.t === 'age') Object.assign(c, { tx: v.x, tz: v.z, tdist: 170, tpitch: 0.62 }), (this.shotT = 13); else if (fight) Object.assign(c, { tx: fight.x, tz: fight.z, tdist: 46 + Math.random() * 30, tpitch: 0.42 + Math.random() * 0.2 }), (this.shotT = 9); else if (dis) Object.assign(c, { tx: lerp(v.x, dis.px ?? dis.x, 0.5), tz: lerp(v.z, dis.pz ?? dis.z, 0.5), tdist: 130, tpitch: 0.5 }), (this.shotT = 12);
       else if (r < 0.32 && out.length) { this.track = out[(Math.random() * out.length) | 0]; Object.assign(c, { tdist: 34 + Math.random() * 14, tpitch: 0.52 }); this.shotT = 10; } else if (r < 0.62 && site) { Object.assign(c, { tx: site.x + site.w / 2, tz: site.z + site.d / 2, tdist: 58, tpitch: 0.6 }); this.shotT = 11; } else { Object.assign(c, { tx: v.x + (Math.random() - 0.5) * 30, tz: v.z + (Math.random() - 0.5) * 30, tdist: 110 + Math.random() * 90, tpitch: 0.48 + Math.random() * 0.35 }); this.shotT = 13; }
     }
-    if (this.track) { if (this.track.hidden || !v.people.includes(this.track)) this.shotT = Math.min(this.shotT, 0.5); else { c.tx = this.track.x; c.tz = this.track.z; } } c.tyaw += (this.spin ?? 0.04) * dt; this.speed = g.disasters.length || (this.track && this.shotT > 0) ? 2 : 6;
+    if (this.track) { if (this.track.hidden || !v.people.includes(this.track)) this.shotT = Math.min(this.shotT, 0.5); else { c.tx = this.track.x; c.tz = this.track.z; } } c.tyaw += (this.spin ?? 0.04) * dt; this.speed = g.realm.battles.length ? 1 : g.disasters.length || (this.track && this.shotT > 0) ? 2 : 6;
   }
   loop(t) {
     requestAnimationFrame((n) => this.loop(n)); const dt = Math.min(0.1, (t - this.t0) / 1000); this.t0 = t; if (dt <= 0) return; this.frame(dt);
@@ -80,7 +81,7 @@ class App {
     this.acc += dt * sp; const t0 = performance.now(); let n = 0; while (this.acc >= STEP) { g.step(STEP); this.acc -= STEP; if (++n > 24 || performance.now() - t0 > 14) { this.acc = Math.min(this.acc, STEP); break; } }
     const ev = g.events.splice(0); for (const e of ev) {
       if (e.t === 'log' && e.e.big && !title) { if (this.mode === 'watch' || document.body.classList.contains('cinema')) this.ui.caption(e.e.text); }
-      if (e.t === 'age' && e.v === 0 && !title) { this.ui.toast(AGES[e.age].name, `${g.home.name} steps into a new era`, 7); this.focus = e; } else if (e.t === 'disaster') this.focus = e; else if (e.t === 'feast' && !title) this.ui.toast(e.name, e.line, 6); else if (e.t === 'season' && !title) { this.ui.toast(seasonName(g.land, e.s), '', 4); if (this.ui.tab === 'Seasons') this.ui.dock(); }
+      if (e.t === 'age' && e.v === 0 && !title) { this.ui.toast(AGES[e.age].name, `${g.home.name} steps into a new era`, 7); this.focus = e; } else if (e.t === 'disaster' || e.t === 'battle' || e.t === 'revolt') { this.focus = e; if (!title && e.t === 'battle' && (e.a === 0 || e.b === 0)) this.ui.notice('A battle begins', `${g.villages[e.a].name} against ${g.villages[e.b].name}`, 'Watch', () => this.look(e.x, e.z, 62)); } else if (!title && (e.t === 'war' || e.t === 'peace') && (e.a === 0 || e.b === 0)) { const o = g.villages[e.a || e.b]; this.ui.toast(e.t === 'war' ? 'War' : g.realm.of(g.home, o).pact === 'ally' ? 'An alliance' : 'Peace', `with ${o.name}`, 6); } else if (e.t === 'feast' && !title) this.ui.toast(e.name, e.line, 6); else if (e.t === 'season' && !title) { this.ui.toast(seasonName(g.land, e.s), '', 4); if (this.ui.tab === 'Seasons') this.ui.dock(); }
     } this.actors.events(ev, title ? null : this.sound, this.terrain);
     // camera
     const kx = (K.has('d') || K.has('arrowright') ? 1 : 0) - (K.has('a') || K.has('arrowleft') ? 1 : 0), kz = (K.has('w') || K.has('arrowup') ? 1 : 0) - (K.has('s') || K.has('arrowdown') ? 1 : 0); if (!title) c.tyaw += ((K.has('q') ? 1 : 0) - (K.has('e') ? 1 : 0)) * dt * 1.7;

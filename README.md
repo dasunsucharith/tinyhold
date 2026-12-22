@@ -10,6 +10,8 @@ Choose a homeland first: river meadows, snowy pines, desert oasis, golden savann
 
 Seasons and weather change the land and how people live in it.
 
+Villages choose leaders, trade, quarrel, make peace and sometimes go to war, with the weapons of their age. Wars can be switched off in Settings.
+
 Nine ages: Stone, Bronze, Classical, Medieval, Renaissance, Industrial, Electric, Present Day, Future. A full run takes roughly two hours at 1x speed.
 
 ## Run it

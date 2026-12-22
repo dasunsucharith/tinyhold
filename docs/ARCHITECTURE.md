@@ -23,6 +23,13 @@ The simulation, saves and building plans still use whole blocks. Only `src/world
 - `src/render/rig.js`: joints and rounded shapes. `people.js`: poses, clothes by land and age. `animals.js`: species and gaits. Stride follows the distance really travelled, so feet do not slide.
 - `src/sim/lands.js`: the six homelands, their climate and building styles. `blueprint(role, age, seed, rot, land)` uses them.
 
+## Politics and war
+- `src/sim/history.js` is data: governments, characters, weapons, reasons to quarrel, moments, first failures.
+- `src/sim/realm.js` holds relations between villages, groups on the road (`bands`) and `battles`. It is saved with the game; older saves get a fresh one. Leaders, unrest, arms and invention trials live in `village.js`.
+- Soldiers are real villagers. While `p.band` is set, the village does not give them work or draw them. If a save has a soldier without a band, they are sent home on loading.
+- `src/render/war.js` draws bands, machines, shots, flags and prototypes. The simulation only sends events such as `shot` and `fire`; what hits is already decided.
+- `src/render/body.js` holds the sculpted shapes for people, birds and animals, with plainer copies for a distant camera.
+
 ## Ideas worth keeping
 - A building is a list of blocks. Building, repairing and upgrading are the same task: place whatever differs from the plan.
 - The council always chooses from a list of valid options (`Village.options`). The built-in council and a language model use the same list, so a model can choose badly but cannot break the rules.
