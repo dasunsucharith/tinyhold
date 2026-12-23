@@ -12,7 +12,7 @@ const K = (h) => new THREE.Color(h), PAINT = K(0xf1efe6), KERB = K(0xb9b6ae), PO
 const M = mat(), N = mat();
 const BOX = 5.5, HALT = 9.4, SPEED = [0, 1.8, 2, 2.3, 2.6, 3, 8, 9, 10.5], ACC = 3.2, BRAKE = 7;
 export const SIZE = { car: 1.26, bus: 1.4, van: 1.45, pod: 1.32 };
-export const kind = (c, age) => (age < 6 ? 'wagon' : age > 7 ? 'pod' : c.id < 0.2 ? 'bus' : c.id < 0.34 ? 'van' : 'car');
+export const kind = (c, age) => (age < 6 ? 'wagon' : age > 7 ? 'pod' : c.svc ? (c.svc === 'police' ? 'car' : 'van') : c.id < 0.2 ? 'bus' : c.id < 0.34 ? 'van' : 'car');
 const HALF = { wagon: 3.6, car: 2.28, bus: 3.35, van: 2.45, pod: 2.3 };
 
 export class Traffic {
@@ -43,13 +43,21 @@ export class Traffic {
   step(dt, view) {
     const a = this.a, G = a.game; for (const v of G.villages) {
       const here = a.inside(v.x, v.z, -75); v.net = null; if (!here || !v.streets) { a.cars = a.cars.filter((c) => c.v !== v || !c.lane); continue; } const n = built(v).length ? this.net(v) : null; if (!n) continue; v.net = n; this.streets(v, n, view);
-      const mine = a.cars.filter((c) => c.v === v), want = Math.min(v.age < 6 ? 5 : 14, Math.round(n.lanes.length * (v.age < 6 ? 0.25 : 0.62)), 2 + (v.pop / 9 | 0));
-      if (mine.length < want) { const l = n.lanes[(Math.random() * n.lanes.length) | 0], s = 12 + Math.random() * (l.len - 24); if (!mine.some((c) => c.lane === l && Math.abs(c.s - s) < 11)) a.cars.push({ v, lane: l, s, u: 0, x: l.x + l.dx * s, z: l.z + l.dz * s, dir: Math.atan2(l.dx, l.dz), side: 0, c: (Math.random() * 8) | 0, id: Math.random(), y: undefined }); } else if (mine.length > want + 1) a.cars.splice(a.cars.indexOf(mine[0]), 1);
+      this.crews(v, n); const mine = a.cars.filter((c) => c.v === v && !c.svc), want = Math.round((1 - 0.6 * U.uNight.value) * Math.min(v.age < 6 ? 5 : 14, Math.round(n.lanes.length * (v.age < 6 ? 0.25 : 0.62)), 2 + (v.pop / 9 | 0)));
+      if (mine.length < want) { const l = n.lanes[(Math.random() * n.lanes.length) | 0], s = 12 + Math.random() * (l.len - 24); if (!a.cars.some((c) => c.v === v && c.lane === l && Math.abs(c.s - s) < 11)) a.cars.push({ v, lane: l, s, u: 0, x: l.x + l.dx * s, z: l.z + l.dz * s, dir: Math.atan2(l.dx, l.dz), side: 0, c: (Math.random() * 8) | 0, id: Math.random(), y: undefined }); } else if (mine.length > want + 1) a.cars.splice(a.cars.indexOf(mine[0]), 1);
       // whoever is on the road, or about to step on to a crossing
       const W = G.world, feet = []; for (const p of v.people) { if (p.hidden || p.in || p.band) continue; const X = Math.floor(p.x), Z = Math.floor(p.z), nx = p.path?.[p.pi + 1] ?? p.path?.[p.pi]; if (wayAt(W, X, Z) % 2 || (nx && wayAt(W, nx[0], nx[1]) % 2)) feet.push(p); } v.feet = feet;
-      v.hold = {}; for (const c of mine) if (c.hold) v.hold[c.hold] = c.lane;
+      v.hold = {}; for (const c of a.cars) if (c.v === v && c.hold) v.hold[c.hold] = c.lane;
     }
     for (const c of a.cars) if (c.lane) this.drive(c, dt);
+  }
+  // An engine, a patrol car, an ambulance and a sweeper: one of each, once the town has a crew for it. They hurry where they are needed.
+  crews(v, n) {
+    const a = this.a, G = a.game; if (v.age < 6) return; for (const [k, dept] of [['fire', 'fire'], ['police', 'police'], ['health', 'health'], ['works', 'works']]) {
+      let c = a.cars.find((o) => o.v === v && o.svc === k); if (!v.people.some((p) => p.dept === dept)) { if (c) c.gone = true; continue; }
+      if (!c) { const l = n.lanes[(Math.random() * n.lanes.length) | 0], s = 13 + Math.random() * (l.len - 26); if (l.len > 30 && !a.cars.some((o) => o.v === v && o.lane === l && Math.abs(o.s - s) < 12)) a.cars.push(c = { v, svc: k, lane: l, s, u: 0, x: l.x + l.dx * s, z: l.z + l.dz * s, dir: Math.atan2(l.dx, l.dz), side: 0, c: 0, id: 0.4 + Math.random() * 0.09, y: undefined }); if (!c) continue; }
+      const q = k === 'fire' ? G.fires.find((f) => f.v === v.id) : k === 'police' ? v.crime && v.person(v.crime.who) : k === 'health' ? v.people.find((p) => p.hp < 0.5 && !p.band && !p.hidden) : null; c.goal = q ? { x: q.x, z: q.z, y: q.y } : null;
+    }
   }
   // How far this car may go before it meets something.
   gap(c, half) {
@@ -59,9 +67,10 @@ export class Traffic {
   }
   drive(c, dt) {
     const v = c.v, n = v.net; if (!n) return; if (!n.lanes.includes(c.lane)) { const l = n.lanes.find((q) => q.from === c.lane.from && q.to === c.lane.to); if (!l) { c.gone = true; return; } c.lane = l; c.next = null; }
-    const k = kind(c, v.age), half = HALF[k], top = SPEED[v.age] * (k === 'bus' ? 0.85 : 0.92 + c.id * 0.16), l = c.lane; let room = this.gap(c, half), lim = c.turn ? Math.min(top, c.turn.v) : top;
+    const k = kind(c, v.age), half = HALF[k], top = SPEED[v.age] * (k === 'bus' ? 0.85 : c.svc === 'works' ? 0.45 : 0.92 + c.id * 0.16) * (c.goal ? 1.45 : 1), l = c.lane; let room = this.gap(c, half), lim = c.turn ? Math.min(top, c.turn.v) : top;
     if (!c.turn) {
-      const end = l.len - HALT - half - c.s; if (!c.next) { const o = n.out[l.to].filter((q) => q.to !== l.from); c.next = o.length ? o[(Math.random() * o.length) | 0] : n.out[l.to][0]; }
+      const end = l.len - HALT - half - c.s; if (!c.next) { const o = n.out[l.to].filter((q) => q.to !== l.from); const to = (q) => Math.hypot(q.x + q.dx * q.len * 0.6 - c.goal.x, q.z + q.dz * q.len * 0.6 - c.goal.z); c.next = o.length ? (c.goal ? o.sort((p, q) => to(p) - to(q))[0] : o[(Math.random() * o.length) | 0]) : n.out[l.to][0]; }
+      if (c.goal && !c.hold && c.s > 12 && c.s < l.len - 13) { const f = (c.goal.x - c.x) * l.dx + (c.goal.z - c.z) * l.dz, d = Math.hypot(c.goal.x - c.x, c.goal.z - c.z); if (d < 26 && f < 3) room = 0; }
       if (!c.hold && end < 14) { const clear = !this.a.cars.some((o) => o !== c && o.v === v && o.lane === c.next && (o.turn || o.s < 9 + half * 2 + HALF[kind(o, v.age)])); if (!v.hold[l.to] && clear && end < 9 && !c.at) { c.hold = l.to; v.hold[l.to] = l; } else room = Math.min(room, Math.max(0, end)); }
       if (c.next.dx * l.dx + c.next.dz * l.dz < 0.5 && c.hold) lim = Math.min(lim, Math.sqrt(16 + 2 * 3 * Math.max(0, l.len - BOX - c.s)));
       if (c.stop > 0) { c.stop -= dt; room = 0; if (c.stop <= 0) c.at = null; } else if (c.at) { const d = c.at - c.s; room = Math.min(room, Math.max(0, d)); if (d < 0.25 && c.u < 0.4) c.stop = k === 'bus' ? BUS_STOP : CAR_STOP; }

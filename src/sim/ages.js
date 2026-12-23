@@ -80,6 +80,9 @@ export const ROLES = {
   trade: { w: 11, d: 9, min: 2, wood: 18, stone: 10, label: ['', '', 'Forum stalls', 'Market', 'Exchange', 'Arcade', 'Department store', 'Mall', 'Bazaar of light'] },
   park: { w: 9, d: 9, min: 2, wood: 6, stone: 12, label: ['', '', 'Fountain garden', 'Village green', 'Formal garden', 'Public park', 'Public park', 'Eco park', 'Floating garden'] },
   green: { w: 19, d: 15, min: 3, wood: 14, stone: 14, label: ['', '', '', 'Village common', 'Pleasure garden', 'City park', 'City park', 'Eco park', 'Sky meadow'] },
+  hall: { w: 11, d: 9, min: 0, wood: 16, stone: 8, label: ['Elders\' lodge', 'Chief\'s house', 'Senate house', 'Great hall', 'Guildhall', 'Town hall', 'City hall', 'Civic centre', 'Assembly dome'] },
+  clinic: { w: 9, d: 9, min: 2, wood: 14, stone: 12, label: ['', '', 'House of healing', 'Infirmary', 'Hospital', 'Hospital', 'Hospital', 'Medical centre', 'Clinic of light'] },
+  police: { w: 9, d: 9, min: 4, wood: 12, stone: 14, label: ['', '', '', '', 'Watch house', 'Police station', 'Police station', 'Police station', 'Peace house'] },
   power: { w: 11, d: 9, min: 5, wood: 20, stone: 26, label: ['', '', '', '', '', 'Steam works', 'Power station', 'Solar field', 'Fusion core'] },
   wonder: { w: 17, d: 17, min: 0, wood: 50, stone: 60, label: AGES.map((a) => a.wonder) },
 };

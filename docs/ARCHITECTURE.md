@@ -80,3 +80,10 @@ The `low` setting skips stage 2 and all depth reads (`U.uDeep` is 0). Anything n
 - `sim/sorties.js` flies the planes over a battle and decides what their bombs and guns hit. `render/airforce.js` draws them, the patrols and the parachutes. Anything quick in the air is handed to `render/motion.js`, which blurs it by its own movement and by how close it is to the camera.
 - `sim/works.js` holds the great works and the chosen goal; `render/works.js` draws the launch pad and the launch.
 - `game.home` is always the first village. `game.seat` is the town the player gives orders to: any village with the same flag. `game.lead()` marks all of them as led. Wars belong to `home`; `realm.cause()` lets an army from a sister town fight them.
+
+## Sleep, crews and rank (0.20.0)
+
+- `sim/society.js` decides when each person sleeps (`bed`, `rest`), hands out crews, night shifts and council seats (`allot`), and holds what crews do (`serve`), the customs of the early ages (`custom`) and the odd theft (`nights`). `sim/ranks.js` has the names for every age.
+- A person in a crew has `dept` and the job `serve`, and is left out of `allocate()`. `shift` is `'night'` for anyone who works while the rest sleep. `tier` runs from 0 (the leader) to 4 (children). `asleep` is set by the simulation; the rooms, the bedrolls and the panels only read it.
+- `render/rooms.js` lays a mattress where there is most room when every bed is taken. `U.uLate` puts the windows out late in the evening.
+- Service vehicles are ordinary cars with `svc` and, when they are needed somewhere, a `goal`. They pick the lane that brings them closer and stop beside it.

@@ -145,8 +145,7 @@ export class Game {
     if (o.b) { if (o.b.fire || o.b.role === 'park' || o.b.role === 'green' || o.b.raze || !o.b.done && o.b.oi < 40) return; o.b.fire = 1; this.fires.push({ v: o.v.id, b: o.b.id, x: o.b.x + (o.b.w >> 1), z: o.b.z + (o.b.d >> 1), y: o.b.y, str: 1, t: 0, next: 0, life: 40 }); o.v.scars.fire = (o.v.scars.fire || 0) + 1; } else { const t = o.tree; if (this.fires.some((f) => f.tx === t.x && f.tz === t.z)) return; const v = this.nearest(t.x, t.z); this.fires.push({ v: Math.hypot(v.x - t.x, v.z - t.z) < 55 ? v.id : -1, tx: t.x, tz: t.z, x: t.x, z: t.z, y: t.y + 3, str: 0.5, t: 0, next: 0, life: 14 }); }
   }
   stepFires(dt) {
-    if (!this.fires.length) return; const r = this.rng;
-    for (const v of this.villages) v.fires = 0;
+    for (const v of this.villages) v.fires = 0; if (!this.fires.length) return; const r = this.rng;
     for (const f of this.fires) {
       f.t += dt; f.str -= dt * this.weather.rain * 0.03; const v = this.villages[f.v]; if (v) v.fires++;
       if ((f.next -= dt) < 0) {

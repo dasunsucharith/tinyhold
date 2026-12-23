@@ -6,7 +6,7 @@ import { AGES, ROLES, TECH } from './ages.js';
 import { ARMS } from './history.js';
 import { findPath } from './path.js';
 
-export const MOST = { home: 34, farm: 9, store: 3, craft: 3, learn: 4, guard: 3, trade: 3, park: 4, green: 3, power: 2, wonder: 9 };
+export const MOST = { home: 34, farm: 9, store: 3, craft: 3, learn: 4, hall: 1, clinic: 2, police: 2, guard: 3, trade: 3, park: 4, green: 3, power: 2, wonder: 9 };
 export const WORKS = { food: 'Farm', wood: 'Cut wood', stone: 'Dig stone', build: 'Build', learn: 'Study', guard: 'Keep watch' };
 const REACH = 95, ARMIES = 3;
 
@@ -46,7 +46,7 @@ export function queue(v, key) {
 
 // ---- work
 export function counts(v) { const n = Object.fromEntries(Object.keys(WORKS).map((k) => [k, 0])); for (const p of v.people) if (n[p.job] !== undefined && !p.band && !v.isChild(p)) n[p.job]++; return n; }
-export function shift(v, k, by) { const s = (v.staff ??= counts(v)), n = v.people.filter((p) => !v.isChild(p) && !p.band).length, all = Object.values(s).reduce((a, b) => a + b, 0); if (by > 0 && all >= n) { const from = Object.keys(s).filter((q) => q !== k && s[q] > 0).sort((a, b) => s[b] - s[a])[0]; if (!from) return; s[from]--; } s[k] = Math.max(0, s[k] + by); v.tAlloc = 0; }
+export function shift(v, k, by) { const s = (v.staff ??= counts(v)), n = v.people.filter((p) => !v.isChild(p) && !p.band && !p.dept).length, all = Object.values(s).reduce((a, b) => a + b, 0); if (by > 0 && all >= n) { const from = Object.keys(s).filter((q) => q !== k && s[q] > 0).sort((a, b) => s[b] - s[a])[0]; if (!from) return; s[from]--; } s[k] = Math.max(0, s[k] + by); v.tAlloc = 0; }
 export function share(v, n) { const want = {}; let left = n; for (const k of ['food', 'wood', 'stone', 'build', 'learn', 'guard']) { want[k] = Math.min(left, v.staff[k] ?? 0); left -= want[k]; } want.food += left; return want; }
 
 // ---- telling people what to do

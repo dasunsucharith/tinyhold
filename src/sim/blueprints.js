@@ -120,6 +120,21 @@ const works = {
     p.box(3, 0, 5, 3, 1, 5, S.door); p.box(0, hh, 0, 6, hh, 6, S.trim); p.ring(0, hh + 1, 0, 6, 6, wall);
     if (a < 6) { for (const [x, z] of [[1, 1], [5, 1], [1, 5], [5, 5]]) p.box(x, hh + 1, z, x, hh + 3, z, S.trim); p.set(3, hh + 2, 3, B.BELL); p.hip(1, 1, 5, 5, hh + 4, S.roofs[0]); } else { p.box(3, hh + 1, 3, 3, hh + 5, 3, B.STEEL); p.set(3, hh + 6, 3, a === 8 ? B.GLOW : B.RED); }
   },
+  hall(p, a, S, r) {
+    const h = body(p, S, r, 1, 1, 9, 6, a < 4 ? 1 : a < 7 ? 2 : 3, { alongX: true, wall: a === 0 ? B.LOG : a === 3 ? B.COBBLE : undefined, roof: a === 4 ? B.ROOFBLUE : undefined });
+    if (a < 2) { for (const x of [1, 9]) { p.box(x, 0, 8, x, 4, 8, B.LOG); p.set(x, 5, 8, a ? B.YELLOW : B.RED); p.set(x, 2, 8, B.CLOTH); } p.set(4, h.top - 1, 7, B.RED); p.set(6, h.top - 1, 7, B.RED); }
+    else if (a === 2 || (a > 3 && a < 7)) { for (let x = 1; x <= 9; x += 2) if (x !== 5) p.box(x, 0, 8, x, S.fh - 1, 8, B.MARBLE); p.box(0, S.fh, 7, 10, S.fh, 8, a === 2 ? B.MARBLE : S.trim); if (a > 3) { const y = h.top + 3; p.box(4, h.top, 2, 6, y + 4, 4, h.wall); p.box(5, y + 2, 5, 5, y + 2, 5, B.WHITE); p.hip(4, 2, 6, 4, y + 5, B.COPPER); } }
+    else if (a === 3) for (const [x, z] of [[1, 1], [9, 1], [1, 6], [9, 6]]) { p.box(x, 0, z, x, h.top + 4, z, B.COBBLE); p.set(x, h.top + 5, z, B.RED); }
+    else { p.dome(5, h.top + 1, 3, 3, a === 8 ? B.WHITE : B.COPPER, 0.8); if (a === 8) p.set(5, h.top + 4, 3, B.GLOW); for (const x of [2, 8]) p.box(x, 0, 8, x, 5, 8, B.STEEL); p.set(2, 6, 8, B.BLUE); p.set(8, 6, 8, B.BLUE); }
+  },
+  clinic(p, a, S, r) {
+    body(p, S, r, 1, 1, 7, 7, a < 4 ? 1 : a < 7 ? 2 : 3, { wall: a < 4 ? undefined : a === 5 ? B.CLOTH : B.WHITE });
+    const y = a < 4 ? S.fh - 1 : S.fh, sign = a < 4 ? B.ROOFGREEN : B.RED; for (let i = -1; i < 2; i++) for (let k = -1; k < 2; k++) p.set(4 + i, y + 1 + k, 8, i && k ? B.WHITE : sign); // a cross over the door, green while herbs do the healing
+    if (a > 5) { p.box(2, 0, 8, 2, 1, 8, B.LEAF); p.box(6, 0, 8, 6, 1, 8, B.LEAF); }
+  },
+  police(p, a, S, r) {
+    const h = body(p, S, r, 1, 1, 7, 7, 2, { wall: a < 6 ? B.BRICKD : undefined }); p.box(2, S.fh - 1, 8, 6, S.fh - 1, 8, B.BLUE); for (const x of [2, 6]) { p.box(x, 0, 8, x, 1, 8, B.IRON); p.set(x, 2, 8, a === 8 ? B.GLOW : B.LAMP); } if (a > 5 && S.roof === 'flat') { p.box(4, h.top + 1, 4, 4, h.top + 5, 4, B.STEEL); p.set(4, h.top + 6, 4, B.BLUE); }
+  },
   trade(p, a, S, r) {
     if (a <= 3) { // open stalls
       p.open = true; p.box(0, -1, 0, 10, -1, 8, a === 2 ? B.PAVE : B.ROADCOB);

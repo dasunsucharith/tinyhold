@@ -30,6 +30,16 @@ Each stage ends with a version that can be downloaded and played from the Releas
 **Stage 6: Release (1.0)**
 - The finished game on the Releases page, then on the website and on Steam.
 
+## New in 0.20.0
+
+- **People sleep at night.** Everybody has a bedtime: children first, then the old, then the rest. Whoever has far to walk sets out earlier. Homes hold a bed or a mattress for everyone, windows go dark one by one, and anyone without a roof lies down on a bedroll by the fire. In the morning they stretch and yawn at the door.
+- **Some work while the rest sleep.** Half of the watch, the fire crew, the healers and the street crew work nights and sleep by day. Later on, a few people keep the workshops and power stations running.
+- **Town departments:** the watch, healers, fire crew, street crew and letter carriers. They grow with the ages, from a night watch and a healer to police, hospitals, a fire department and couriers, each with their own clothes. Firefighters put fires out faster, healers visit the sick, lamplighters light the lamps, and the watch catches the odd thief at the store.
+- **Three new buildings:** the town hall (an elders' lodge at first), the hospital and the police station, each with rooms to look into.
+- **Fire engines, police cars, ambulances and sweepers** drive in modern towns, and hurry with flashing lights to where they are needed.
+- **A society with a shape:** a leader, a council of elders or nobles, crews and scholars, working people, and children. In the early ages the council meets in the morning, elders teach the children, people bow to their chief, and evenings are for stories, drums and dancing round the fire. The People panel shows who is who and who works nights.
+- **New movements:** sweeping, lighting lamps, hosing, patrolling with a lantern, saluting, delivering letters, tending the sick, drumming, storytelling, listening, bowing, sneaking and yawning.
+
 ## New in 0.19.0
 
 - **Railways:** towns that know railways and trade with each other lay track, with cuttings, banks, bridges and tunnels. Trains change with the age, from steam to electric to a train that floats. People wait on the platform, get in at the doors and sit inside.
