@@ -73,7 +73,7 @@ Found while researching how other games and web engines do things. Each goes int
 ## New in 0.23.1
 
 - The game opens much faster. The menu is there almost at once, and the land fades in behind it. Textures are painted by background workers and shaders are made ready without a freeze.
-- The desktop window shows straight away. The one-file version, which unpacked itself at every start, is now a zip: unpack it once and it opens quickly every time.
+- The desktop window shows straight away.
 
 ## New in 0.23.0
 

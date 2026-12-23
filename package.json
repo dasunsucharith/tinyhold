@@ -26,14 +26,12 @@
     "win": {
       "target": [
         "nsis",
-        "zip"
-      ],
-      "artifactName": "Tinyhold ${version}.${ext}"
+        "portable"
+      ]
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "artifactName": "Tinyhold Setup ${version}.${ext}"
+      "allowToChangeInstallationDirectory": true
     },
     "electronLanguages": [
       "en-US"
