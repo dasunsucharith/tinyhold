@@ -87,3 +87,9 @@ The `low` setting skips stage 2 and all depth reads (`U.uDeep` is 0). Anything n
 - A person in a crew has `dept` and the job `serve`, and is left out of `allocate()`. `shift` is `'night'` for anyone who works while the rest sleep. `tier` runs from 0 (the leader) to 4 (children). `asleep` is set by the simulation; the rooms, the bedrolls and the panels only read it.
 - `render/rooms.js` lays a mattress where there is most room when every bed is taken. `U.uLate` puts the windows out late in the evening.
 - Service vehicles are ordinary cars with `svc` and, when they are needed somewhere, a `goal`. They pick the lane that brings them closer and stop beside it.
+
+## Keeping clear of each other (0.20.1)
+
+- `sim/crowd.js` runs once per town and step. `mingle` pushes people apart, makes them pass on the right and moves them out from under wheels. `open` and `redo` find a new way when a tile on the path has been built on, `out` leads people out of solid tiles, `coming` is the look before crossing, and `force` is the last resort when there is no path.
+- `sim/haul.js` drives caravans, settlers and (out of their own town) armies. `trip` joins lanes in town to the country road, `park` picks a kerb, `clear` goes round obstacles, `pace` sets the speed. `findPath` has `wheels` (keep off pavements and away from walls) and `any` (blocked tiles at a price).
+- `v.trucks` (from the sim) and `v.autos` and `v.hold` (from the renderer) let lorries, cars and people see each other. They are not needed for the sim to run; without a renderer there are simply no cars.

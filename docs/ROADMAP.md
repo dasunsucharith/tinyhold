@@ -30,6 +30,14 @@ Each stage ends with a version that can be downloaded and played from the Releas
 **Stage 6: Release (1.0)**
 - The finished game on the Releases page, then on the website and on Steam.
 
+## New in 0.20.1
+
+- **People keep out of each other's way.** They step aside when they meet, spread out where they stop, and no longer walk through buildings. If something is built across their way, they find another.
+- **Goods lorries and wagons drive on the streets.** In a town they keep to the right-hand lane, turn at junctions, wait at the lights and in the queue, and park at a kerb while the traders do business on the pavement. In the country they follow the road and go round trees and new buildings.
+- **Traffic and people share the road.** Drivers brake for anyone in front of them. People look before they cross, step around standing cars, and leave a gap when a driver has waited a while.
+- **Carts of the early ages** stop for people and for each other, and turn back instead of pushing through.
+- Lorries already on their way in an older save move over to the streets.
+
 ## New in 0.20.0
 
 - **People sleep at night.** Everybody has a bedtime: children first, then the old, then the rest. Whoever has far to walk sets out earlier. Homes hold a bed or a mattress for everyone, windows go dark one by one, and anyone without a roof lies down on a bedroll by the fire. In the morning they stretch and yawn at the door.

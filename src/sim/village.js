@@ -18,6 +18,7 @@ export const JOBS = { build: 'Builder', wood: 'Woodcutter', stone: 'Quarry worke
 import { TURF } from './lands.js';
 import { tick } from './embody.js';
 import { MOST, wanted, nextStudy, obey, share } from './command.js';
+import { mingle, open, redo, coming, out, force } from './crowd.js';
 import { planTown, built, span, wayAt, tileKey } from './streets.js';
 const ROADSET = new Set([...ROAD, ...LANES]);
 
@@ -334,7 +335,7 @@ export class Village {
     if (this.trial) this.stepTrial(dt); this.armory(dt); if ((this.tRule = (this.tRule ?? 2) - dt) < 0) { this.tRule = 5; this.rule(5 / G.DAY); } if (this.rally && G.time > this.rally.till) this.rally = null;
     this.learn(dt * 0.012 * this.pop * this.fx.learn * (1 + this.lag * 0.6));
     for (const b of this.buildings) if (b.role === 'farm' && b.done) this.farmStep(b, dt);
-    nights(this, dt); for (const p of [...this.people]) this.stepPerson(p, dt);
+    nights(this, dt); for (const p of [...this.people]) this.stepPerson(p, dt); mingle(this, dt);
   }
   farmStep(b) { const s = b.grow <= 0.02 ? 0 : b.grow < 0.35 ? 1 : b.grow < 0.8 ? 2 : 3; if (s !== b.stage && !b.fire) this.setStage(b, s); }
   eat(p, day) {
@@ -361,11 +362,11 @@ export class Village {
   go(p, x, z, near = 1) { // a place counts as out of reach only from about where somebody failed to reach it
     const k = (x >> 2) + ',' + (z >> 2) + ',' + (Math.floor(p.x) >> 4) + ',' + (Math.floor(p.z) >> 4), far = (this.deadEnds ??= new Map()), now = this.game.time; if (far.get(k) > now) return false;
     const path = findPath(this.w, this.x, this.z, Math.floor(p.x), Math.floor(p.z), x, z, { near, limit: 7000 + Math.hypot(p.x - x, p.z - z) * 90 }); if (!path) { if (far.size > 400) far.clear(); far.set(k, now + 90); return false; } if (this.streets) while (path.length > 1 && wayAt(this.w, ...path.at(-1)) % 2) path.pop(); // nobody stops in the road
-     p.path = path; p.pi = Math.min(1, path.length - 1); return true; }
-  // Home for the night, however far. Whoever cannot find a way at first waits a little, then goes straight across.
+     p.path = path; p.forced = false; p.pi = Math.min(1, path.length - 1); return true; }
+  // Home for the night, however far. Whoever cannot find a way at first waits a little, then takes the least bad way, through trees and shallows if need be.
   homeward(p, x, z) {
     const now = this.game.time; if (p.lost > now) return false; const px = Math.floor(p.x), pz = Math.floor(p.z); let path = findPath(this.w, this.x, this.z, px, pz, x, z, { near: 1, limit: 45000 });
-    if (!path) { p.lost = now + 6 + (p.id % 5); if ((p.astray = (p.astray ?? 0) + 1) < 3) return false; const n = Math.max(1, Math.abs(x - px), Math.abs(z - pz)); path = Array.from({ length: n + 1 }, (_, i) => [Math.round(px + (x - px) * i / n), Math.round(pz + (z - pz) * i / n)]); }
+    if (!path) { p.lost = now + 6 + (p.id % 5); if ((p.astray = (p.astray ?? 0) + 1) < 3) return false; path = force(this, p, x, z); if (!path) return false; p.forced = true; } else p.forced = false;
     p.astray = 0; p.path = path; p.pi = Math.min(1, path.length - 1); return true;
   }
   stepPerson(p, dt) {
@@ -378,13 +379,14 @@ export class Village {
     if (p.path) {
       const sp = 4.6 * (0.94 + (p.id * 7 % 9) * 0.015) * (p.task?.k === 'chat' && !danger ? 0.72 : 1) * this.fx.speed ** 0.5 * (danger || this.fires || this.crime?.who === p.id || (this.crime && p.dept === 'police' && p.duty) ? 1.5 : p.homing ? HURRY : 1) * (this.isChild(p) ? 1.05 : 1) * (1 - air.cold * 0.3) * (1 - air.snow * 0.08 - air.wet * 0.05) * dt;
       p.moving = true; let left = sp; // far villages take longer steps, so one step may pass several corners
-      while (p.path && left > 0) { const [tx, tz] = p.path[p.pi], dx = tx + 0.5 - p.x, dz = tz + 0.5 - p.z, d = Math.hypot(dx, dz); if (d > 0.001) p.dir = Math.atan2(dx, dz); if (d <= left) { left -= d; p.x = tx + 0.5; p.z = tz + 0.5; if (++p.pi >= p.path.length) p.path = null; } else { p.x += dx / d * left; p.z += dz / d * left; left = 0; } }
+      while (p.path && left > 0) { const [tx, tz] = p.path[p.pi]; if (!open(this, p, tx, tz)) { redo(this, p); if (p.path && !open(this, p, ...p.path[p.pi])) p.path = null; continue; } if (coming(this, p, tx, tz)) { p.moving = false; p.look = (p.look ?? 0) + dt; if (p.look < 6) break; } else p.look = 0; const dx = tx + 0.5 - p.x, dz = tz + 0.5 - p.z, d = Math.hypot(dx, dz); if (d > 0.001) p.dir = Math.atan2(dx, dz); if (p.bump > 0 && d < 0.95 && p.pi < p.path.length - 1 && W.occAt(Math.floor(p.x), Math.floor(p.z)) !== BLOCKED) { p.pi++; continue; } if (d <= left) { left -= d; p.x = tx + 0.5; p.z = tz + 0.5; if (++p.pi >= p.path.length) p.path = null; } else { p.x += dx / d * left; p.z += dz / d * left; left = 0; } }
       const gy = W.groundAt(Math.floor(p.x), Math.floor(p.z)) + 1; p.y += clamp(gy - p.y, -8 * dt, 8 * dt); if (Math.abs(gy - p.y) > 4) p.y = gy;
       if (seek && !p.homing && !p.near) { p.path = null; p.task = null; }
       return;
     }
     p.y = W.groundAt(Math.floor(p.x), Math.floor(p.z)) + 1;
     if (this.streets && wayAt(W, Math.floor(p.x), Math.floor(p.z)) % 2) { const x = Math.floor(p.x), z = Math.floor(p.z); let at = null, bd = 99; for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const d = Math.hypot(i, j); if (d < bd && wayAt(W, x + i, z + j) % 2 === 0 && W.occAt(x + i, z + j) !== BLOCKED && !W.isWater(x + i, z + j)) { bd = d; at = [x + i, z + j]; } } if (at) { p.path = [at]; p.pi = 0; return; } }
+    if (!p.homing && !p.in && p.task?.seat === undefined && !(p.wait > 0 && p.task?.in)) { const at = out(this, p); if (at) { p.path = [at]; p.pi = 0; return; } }
     if (seek) {
       const b = this.building(p.home); p.thought = danger ? 'Get inside!' : soaked && !night ? 'In before we are soaked!' : 'Heading home';
       if (b && b.done && !b.fire) { if (p.homing) { p.homing = false; p.hidden = true; return; } const bp = this.plansOf(b); p.task = null; if (this.homeward(p, b.x + bp.door[0], b.z + bp.door[1])) p.homing = true; else p.act = 'rest'; return; }
@@ -509,7 +511,7 @@ export class Village {
 
   // ---- saving
   save() {
-    const { game, fx, rng, deadEnds, noRoom, shore, paving, ...o } = this; const d = structuredClone({ ...o, mindBusy: false, people: this.people.map((p) => ({ ...p, hand: null, path: null, task: null, wait: 0, homing: false })), buildings: this.buildings.map(({ ops, ...b }) => b) }); d.rs = rng.s; return d;
+    const { game, fx, rng, deadEnds, noRoom, shore, paving, trucks, autos, hold, feet, net, ...o } = this; const d = structuredClone({ ...o, mindBusy: false, people: this.people.map((p) => ({ ...p, hand: null, path: null, task: null, wait: 0, homing: false })), buildings: this.buildings.map(({ ops, ...b }) => b) }); d.rs = rng.s; return d;
   }
   static load(game, d) { const v = new Village(game, d); const { rs, ...o } = d; Object.assign(v, o); if (d.arms === undefined) { v.arms = Math.max(0, v.age * 2); v.gov = RULES[v.age][0]; } v.rng.s = rs; v.effects(); for (const b of v.buildings) if (!b.done) v.plan(b); return v; }
 }

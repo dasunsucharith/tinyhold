@@ -42,14 +42,17 @@ export class Traffic {
   }
   step(dt, view) {
     const a = this.a, G = a.game; for (const v of G.villages) {
-      const here = a.inside(v.x, v.z, -75); v.net = null; if (!here || !v.streets) { a.cars = a.cars.filter((c) => c.v !== v || !c.lane); continue; } const n = built(v).length ? this.net(v) : null; if (!n) continue; v.net = n; this.streets(v, n, view);
+      const here = a.inside(v.x, v.z, -75); v.net = null; v.hold = null; v.autos = null; if (!here || !v.streets) { a.cars = a.cars.filter((c) => c.v !== v || !c.lane); continue; } const n = built(v).length ? this.net(v) : null; if (!n) continue; v.net = n; this.streets(v, n, view);
       this.crews(v, n); const mine = a.cars.filter((c) => c.v === v && !c.svc), want = Math.round((1 - 0.6 * U.uNight.value) * Math.min(v.age < 6 ? 5 : 14, Math.round(n.lanes.length * (v.age < 6 ? 0.25 : 0.62)), 2 + (v.pop / 9 | 0)));
-      if (mine.length < want) { const l = n.lanes[(Math.random() * n.lanes.length) | 0], s = 12 + Math.random() * (l.len - 24); if (!a.cars.some((c) => c.v === v && c.lane === l && Math.abs(c.s - s) < 11)) a.cars.push({ v, lane: l, s, u: 0, x: l.x + l.dx * s, z: l.z + l.dz * s, dir: Math.atan2(l.dx, l.dz), side: 0, c: (Math.random() * 8) | 0, id: Math.random(), y: undefined }); } else if (mine.length > want + 1) a.cars.splice(a.cars.indexOf(mine[0]), 1);
+      if (mine.length < want) { const l = n.lanes[(Math.random() * n.lanes.length) | 0], s = 12 + Math.random() * (l.len - 24); if (!a.cars.some((c) => c.v === v && c.lane === l && Math.abs(c.s - s) < 11) && !(v.trucks ?? []).some((t) => Math.hypot(t.x - l.x - l.dx * s, t.z - l.z - l.dz * s) < 13)) a.cars.push({ v, lane: l, s, u: 0, x: l.x + l.dx * s, z: l.z + l.dz * s, dir: Math.atan2(l.dx, l.dz), side: 0, c: (Math.random() * 8) | 0, id: Math.random(), y: undefined }); } else if (mine.length > want + 1) a.cars.splice(a.cars.indexOf(mine[0]), 1);
       // whoever is on the road, or about to step on to a crossing
-      const W = G.world, feet = []; for (const p of v.people) { if (p.hidden || p.in || p.band) continue; const X = Math.floor(p.x), Z = Math.floor(p.z), nx = p.path?.[p.pi + 1] ?? p.path?.[p.pi]; if (wayAt(W, X, Z) % 2 || (nx && wayAt(W, nx[0], nx[1]) % 2)) feet.push(p); } v.feet = feet;
+      const W = G.world, feet = []; for (const p of v.people) { if (p.hidden || p.in || p.band) continue; const X = Math.floor(p.x), Z = Math.floor(p.z), nx = p.path?.[p.pi + 1] ?? p.path?.[p.pi]; if (wayAt(W, X, Z) % 2 || (nx && !(p.look > 0) && wayAt(W, nx[0], nx[1]) % 2)) feet.push(p); } v.feet = feet;
       v.hold = {}; for (const c of a.cars) if (c.v === v && c.hold) v.hold[c.hold] = c.lane;
+      // lorries on a journey claim the junction they are coming to, and the lights with it
+      for (const T of v.trucks ?? []) { if (T.park) continue; const queue = a.cars.some((c) => { if (c.v !== v || !c.lane || c.turn) return false; const ox = c.x - T.x, oz = c.z - T.z, f = ox * T.dx + oz * T.dz; return f > 0 && f < 17 && Math.abs(ox * T.dz - oz * T.dx) < 2 && Math.sin(c.dir) * T.dx + Math.cos(c.dir) * T.dz > 0.5; }); for (const k in n.out) { if (v.hold[k]) continue; const [i, j] = k.split(',').map(Number), ox = v.streets.xs[i] + 0.5 - T.x, oz = v.streets.zs[j] + 0.5 - T.z, f = ox * T.dx + oz * T.dz; if (Math.hypot(ox, oz) < 9 || (!queue && f > 0 && f < 17 && Math.abs(ox * T.dz - oz * T.dx) < 4)) v.hold[k] = { truck: T.id, dx: Math.round(T.dx), dz: Math.round(T.dz) }; } }
     }
     for (const c of a.cars) if (c.lane) this.drive(c, dt);
+    for (const v of G.villages) if (v.net) v.autos = a.cars.filter((c) => c.v === v && c.lane).map((c) => ({ x: c.x, z: c.z, dx: Math.sin(c.dir), dz: Math.cos(c.dir), u: c.u ?? 0, half: HALF[kind(c, v.age)], wait: c.tired ?? 0 }));
   }
   // An engine, a patrol car, an ambulance and a sweeper: one of each, once the town has a crew for it. They hurry where they are needed.
   crews(v, n) {
@@ -61,13 +64,14 @@ export class Traffic {
   }
   // How far this car may go before it meets something.
   gap(c, half) {
-    const hx = Math.sin(c.dir), hz = Math.cos(c.dir); let g = 60; for (const p of c.v.feet ?? []) { const ox = p.x - c.x, oz = p.z - c.z, f = ox * hx + oz * hz; if (f > half * 0.6 && f < half + 9 && Math.abs(ox * hz - oz * hx) < 2.5) g = Math.min(g, Math.max(0, f - half - 1)); }
+    const hx = Math.sin(c.dir), hz = Math.cos(c.dir); let g = 60, held = false; for (const p of c.v.feet ?? []) { const ox = p.x - c.x, oz = p.z - c.z, f = ox * hx + oz * hz; if (f > half * 0.6 && f < half + 9 && Math.abs(ox * hz - oz * hx) < 2.5) { g = Math.min(g, Math.max(0, f - half - 1)); held = true; } } c.held = held && g < 1.5;
+    for (const T of c.v.trucks ?? []) { const ox = T.x - c.x, oz = T.z - c.z, f = ox * hx + oz * hz; if (f > 0 && f < 26 && Math.abs(ox * hz - oz * hx) < 2.3) g = Math.min(g, Math.max(0, f - half - (T.dx * hx + T.dz * hz > -0.3 ? T.rear : T.front) - 1.3)); }
     for (const o of this.a.cars) { if (o === c || o.v !== c.v || !o.lane) continue; const oh = HALF[kind(o, c.v.age)]; if (o.lane === c.lane && !o.turn === !c.turn && !c.turn && o.s > c.s) g = Math.min(g, o.s - c.s - oh - half - 1.3); else if ((c.turn || c.next) && o.lane === (c.turn ? c.lane : c.next) && !o.turn && c.turn) g = Math.min(g, c.turn.len - c.turn.s + o.s - BOX - oh - half - 1.3); }
     return g;
   }
   drive(c, dt) {
     const v = c.v, n = v.net; if (!n) return; if (!n.lanes.includes(c.lane)) { const l = n.lanes.find((q) => q.from === c.lane.from && q.to === c.lane.to); if (!l) { c.gone = true; return; } c.lane = l; c.next = null; }
-    const k = kind(c, v.age), half = HALF[k], top = SPEED[v.age] * (k === 'bus' ? 0.85 : c.svc === 'works' ? 0.45 : 0.92 + c.id * 0.16) * (c.goal ? 1.45 : 1), l = c.lane; let room = this.gap(c, half), lim = c.turn ? Math.min(top, c.turn.v) : top;
+    const k = kind(c, v.age), half = HALF[k], top = SPEED[v.age] * (k === 'bus' ? 0.85 : c.svc === 'works' ? 0.45 : 0.92 + c.id * 0.16) * (c.goal ? 1.45 : 1), l = c.lane; let room = this.gap(c, half); c.tired = c.held && c.u < 0.5 ? (c.tired ?? 0) + dt : Math.max(0, (c.tired ?? 0) - dt * 2); let lim = c.turn ? Math.min(top, c.turn.v) : top;
     if (!c.turn) {
       const end = l.len - HALT - half - c.s; if (!c.next) { const o = n.out[l.to].filter((q) => q.to !== l.from); const to = (q) => Math.hypot(q.x + q.dx * q.len * 0.6 - c.goal.x, q.z + q.dz * q.len * 0.6 - c.goal.z); c.next = o.length ? (c.goal ? o.sort((p, q) => to(p) - to(q))[0] : o[(Math.random() * o.length) | 0]) : n.out[l.to][0]; }
       if (c.goal && !c.hold && c.s > 12 && c.s < l.len - 13) { const f = (c.goal.x - c.x) * l.dx + (c.goal.z - c.z) * l.dz, d = Math.hypot(c.goal.x - c.x, c.goal.z - c.z); if (d < 26 && f < 3) room = 0; }

@@ -41,7 +41,7 @@ export function store(v) { const s = v.buildings.find((b) => b.role === 'store' 
 // What can be done from here: { text, do } or null. The nearest thing in front wins.
 export function near(v, p) {
   if (p.road) { // at the end of the road
-    const q = bandOf(v, p), G = v.game; if (!q || q.wait > 0) return null; const back = q.state === 'back', to = back ? v : q.kind === 'settlers' ? q.site : G.villages[q.to]; if (!to || Math.hypot(to.x - p.x, to.z - p.z) > (q.kind === 'settlers' ? 12 : 20)) return null;
+    const q = bandOf(v, p), G = v.game; if (!q || q.wait > 0) return null; const back = q.state === 'back', to = back ? v : q.kind === 'settlers' ? q.site : G.villages[q.to]; if (!to || Math.hypot(to.x - p.x, to.z - p.z) > (q.kind === 'settlers' ? 12 : 36)) return null;
     const text = back ? (q.kind === 'caravan' ? 'Unload the goods' : 'Tell them the news') : q.kind === 'settlers' ? 'Begin the new town here' : q.kind === 'caravan' ? `Trade in ${to.name}` : ({ meet: `Greet the people of ${to.name}`, gift: 'Hand over the gift', trade: 'Ask to trade', ally: 'Ask for an alliance', peace: 'Ask for peace' })[q.mission] ?? 'Speak with their leader';
     return { text, do: () => { q.x = p.x; q.z = p.z; G.realm.arrive(q, v, G.villages[q.to]); } };
   }
