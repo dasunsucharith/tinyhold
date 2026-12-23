@@ -52,7 +52,7 @@ The simulation, saves and building plans still use whole blocks. Only drawing hi
 - `World.gen` is the land recipe. Saves store it, so changing the recipe means adding a new number, never editing an old one. New blocks go last in `blocks.js` for the same reason.
 - Waterfalls are placed at most one per 160-block cell, wholly inside it. `node tools/landcheck.mjs` checks that none leak.
 - Animals are data in `src/render/animals.js`. They are drawn around the camera and are not part of the simulation or the save; only the journal is saved.
-- Music is composed in `src/audio.js`, unless there are files in `src/music`.
+- Music is written in `src/sound/tunes.js` and played by `src/sound/score.js`, unless there are fitting files in `src/music`.
 
 ## Water, clouds and falling things
 
@@ -93,3 +93,11 @@ The `low` setting skips stage 2 and all depth reads (`U.uDeep` is 0). Anything n
 - `sim/crowd.js` runs once per town and step. `mingle` pushes people apart, makes them pass on the right and moves them out from under wheels. `open` and `redo` find a new way when a tile on the path has been built on, `out` leads people out of solid tiles, `coming` is the look before crossing, and `force` is the last resort when there is no path.
 - `sim/haul.js` drives caravans, settlers and (out of their own town) armies. `trip` joins lanes in town to the country road, `park` picks a kerb, `clear` goes round obstacles, `pace` sets the speed. `findPath` has `wheels` (keep off pavements and away from walls) and `any` (blocked tiles at a price).
 - `v.trucks` (from the sim) and `v.autos` and `v.hold` (from the renderer) let lorries, cars and people see each other. They are not needed for the sim to run; without a renderer there are simply no cars.
+
+## Sound (0.21.0)
+
+- `src/sound/synth.js` makes every instrument and effect from scratch, without an audio context, so it runs in two workers and in Node. `bank.js` asks for a sound the first time it is needed and drops instruments that have been silent for a few pieces. `node tools/soundcheck.mjs` checks every sound: volume, tuning, clean loops.
+- `src/sound/tunes.js` holds the pieces as short text: melody and chords in scale steps. `score.js` chooses a piece for the moment, hands the parts to the instruments of the age, and schedules one bar at a time. `node tools/tunecheck.mjs` checks bars and strong beats.
+- `src/sound/world.js` listens to what `actors` draws. `WORK` repeats the timing of the poses in `people.js`, so a changed pose needs the same change there. `ear()` turns a place into loudness and side; single sounds are capped, and everything lasting (engines, crowd, rain) is one loop each.
+- `src/audio.js` is the mixing desk. Outdoor sound runs through one filter that closes when a building is entered.
+- Grass: `actors.tread()` passes the 24 nearest walkers, with where they were a moment ago, to the land shader (`uTread`, `uTrail`).

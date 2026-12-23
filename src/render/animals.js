@@ -78,6 +78,7 @@ const byLand = {}; for (const [k, a] of Object.entries(ANIMALS)) for (const w of
 const pick = (a) => a[(Math.random() * a.length) | 0];
 
 const SLEEPERS = /^(bear|hedgehog|frog|snake|turtle|tortoise|lizard|badger|marmot)/; // these sleep through the cold
+const PINK = K(0xff7fa8);
 export class Wildlife {
   constructor(actors) { this.a = actors; this.list = []; }
   clear() { this.list = []; }
@@ -111,7 +112,7 @@ export class Wildlife {
       const gy = water ? WL + (s.move === 'fish' ? 0.42 : 0.72) + Math.sin(t * 1.5 + c.ph) * 0.05 : W.groundAt(Math.floor(c.x), Math.floor(c.z)) + 1; if (water || c.y === undefined) c.y += (gy - c.y) * Math.min(1, dt * 9);
       if (!water) { const e = s.l * 0.4 * c.size, fx = Math.sin(c.face ?? c.dir) * e, fz = Math.cos(c.face ?? c.dir) * e, hy = e > 0.4 ? (this.a.floor(c.x + fx, c.z + fz, c.y) + this.a.floor(c.x - fx, c.z - fz, c.y)) / 2 : this.a.floor(c.x, c.z, c.y); c.y = Math.abs(hy - (c.y ?? hy)) > 1 ? hy : c.y + (hy - c.y) * Math.min(1, dt * 10); } const mv = Math.hypot(c.x - (c.ox ?? c.x), c.z - (c.oz ?? c.z)) / Math.max(dt, 0.001); c.ox = c.x; c.oz = c.z; c.vel = (c.vel ?? 0) + (mv - (c.vel ?? 0)) * Math.min(1, dt * 7); c.wk = clamp(c.vel / s.sp * 1.3, 0, 1); c.gait = (c.gait ?? c.ph) + Math.min(16, c.vel / (Math.max(0.3, s.h) * 1.75 * c.size) * 6.283) * dt; c.hopP = (c.hopP ?? 0) + dt * (s.hop ? 7 : 11);
       let q = c.dir - (c.face ??= c.dir); q = Math.atan2(Math.sin(q), Math.cos(q)); c.face += q * Math.min(1, dt * 5);
-      if (!this.a.inside(c.x, c.z, 1 + s.l / 2) || this.a.rooms.over(c.x, c.z)) continue; if (s.move === 'swim' && c.go) this.a.phys.wake(c.x, c.z); if (s.move === 'fish') this.fish(c, t); else this.draw(c, t, night && !water && !c.go);
+      if (!this.a.inside(c.x, c.z, 1 + s.l / 2) || this.a.rooms.over(c.x, c.z)) continue; if (s.move === 'swim' && c.go) this.a.phys.wake(c.x, c.z); if (s.move === 'fish') this.fish(c, t); else { const y = c.y; if (c.pet > 0) { c.pet -= dt; this.hearts(c); if (!water && s.h < 1.2) c.y += 0.16 * Math.abs(Math.sin(c.pet * 7)) * Math.min(1, c.pet); } this.draw(c, t, night && !water && !c.go); c.y = y; }
       if (view.dist < 135 && c.born === 1 && !G.seen.a[c.k] && Math.hypot(c.x - cx, c.z - cz) < 42) this.near = c.k;
     }
     for (const f of W.fallsNear(cx, cz, R + 10)) { // mist where the water lands
@@ -119,6 +120,10 @@ export class Wildlife {
       if (Math.random() < dt * 9) this.a.puff(f.x + 0.5 - dx * 10, f.l1 + 0.8, f.z + 0.5 - dz * 10, 1, MIST, { spread: 3, up: 0.8, v: 0.8, g: 0.1, s: 0.35, grow: 0.5, life: 1.5 });
     }
   }
+  // Stroked by the player: it stops, turns to look, and is pleased about it.
+  pet(c, yaw) { c.go = false; c.w = 3.5; c.pet = 1.8; if (c.s.move !== 'swim') c.dir = yaw; c.turn = yaw; }
+  // Three small hearts, one after another, rising over its back.
+  hearts(c) { for (let i = 0; i < 3; i++) { const u = (1.8 - c.pet) / 1.1 - i * 0.28; if (u <= 0 || u >= 1) continue; const k = Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.5 * (0.2 + 0.05 * i), y = c.y + (c.s.h + c.s.b + c.s.nl * 0.6) * c.size + 0.35 + u * 1.2, a = (i - 1) * 0.42 + Math.sin(u * 6 + i) * 0.1; root(R0, c.x + Math.cos(c.turn) * a, y, c.z - Math.sin(c.turn) * a, c.turn, k); for (const e of [-1, 1]) { joint(J1, R0, e * 0.24, 0, 0, 0, 0, e * -0.72); this.a.r.put(J1, 0, 0, 0, 0.62, 1.12, 0.42, PINK, 1.25); } } }
   fish(c, t) {
     const k = this.a.kit, w = Math.sin(t * 7 + c.ph), leap = Math.max(0, Math.sin(t * 0.33 + c.ph * 3) - 0.985) * 90; root(R0, c.x, c.y + leap, c.z, c.face + w * 0.1, c.born * c.size); k.put('afish', R0, c.col, 1, 0.24, 0.26, 0.62); this.a.r.put(R0, 0, 0.03, 0.07, 0.235, 0.24, 0.17, c.s.c2); this.a.r.put(R0, 0, 0.05, -0.15, 0.16, 0.18, 0.1, c.s.c2);
     joint(J1, R0, 0, 0, -0.26, 0, w * 0.5); k.put('afin', J1, c.col, 1.05, 0.2, 0.3, 0.26); for (const e of [-1, 1]) { joint(J1, R0, e * 0.09, -0.05, 0.1, 0, e * (0.8 + w * 0.25), 0); k.put('afin', J1, c.col, 0.95, 0.12, 0.12, 0.16); }

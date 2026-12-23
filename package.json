@@ -1,7 +1,7 @@
 {
   "name": "tinyhold",
   "productName": "Tinyhold",
-  "version": "0.20.1",
+  "version": "0.21.0",
   "description": "A living diorama where a village grows on its own while you watch over it.",
   "private": true,
   "type": "module",

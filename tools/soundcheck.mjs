@@ -1,0 +1,10 @@
+// Makes every sound once and checks it: no broken numbers, audible, not too heavy, instruments in tune, loops without a click.
+import { NAMES, SR, make } from '../src/sound/synth.js';
+let bad = 0, bytes = 0; const t0 = performance.now(), slow = [], say = (...a) => { bad++; console.log(...a); };
+const tune = (d, f) => { const P = SR / f, from = Math.floor(SR * 0.3), W = Math.min(d.length - from - Math.ceil(P * 5), 6000); if (W < 1500) return 0; let best = -9, at = 0; for (let c = -60; c <= 60; c += 4) { const lag = 4 * P / 2 ** (c / 1200), i0 = Math.floor(lag), k = lag - i0; let s = 0, a = 0, b = 0; for (let i = from; i < from + W; i++) { const y = d[i + i0] * (1 - k) + d[i + i0 + 1] * k; s += d[i] * y; a += d[i] * d[i]; b += y * y; } const r = s / Math.sqrt(a * b + 1e-12); if (r > best) { best = r; at = c; } } return best > 0.5 ? at : 0; };
+for (const n of NAMES) {
+  const t = performance.now(), r = make(n), ms = performance.now() - t; if (ms > 900) slow.push(`${n} ${ms | 0} ms`);
+  for (const { root, data } of r.list) { bytes += data.byteLength; let peak = 0, sum = 0, dc = 0; for (const v of data) { if (!Number.isFinite(v)) { say(n, root ?? '', 'broken number'); break; } peak = Math.max(peak, Math.abs(v)); sum += v * v; dc += v; } if (peak > 1.001 || peak < 0.4) say(n, root ?? '', 'peak', peak.toFixed(2)); const rms = Math.sqrt(sum / data.length); if (rms < 0.004) say(n, root ?? '', 'too quiet', rms); if (Math.abs(dc / data.length) > 0.02) say(n, root ?? '', 'offset', (dc / data.length).toFixed(3));
+    if (r.loop) { let step = 0; for (let i = 1; i < data.length; i++) step = Math.max(step, Math.abs(data[i] - data[i - 1])); if (Math.abs(data[0] - data[data.length - 1]) > step) say(n, 'click where it loops'); } if (root && !['bell', 'glass'].includes(n)) { const c = tune(data, 440 * 2 ** ((root - 69) / 12)); if (Math.abs(c) > 12) say(n, root, 'out of tune by', c, 'cents'); } }
+}
+console.log(`${NAMES.length} sounds, ${(bytes / 1e6).toFixed(0)} MB if all were loaded, ${((performance.now() - t0) / 1000).toFixed(1)} s, slow: ${slow.join(', ') || 'none'}, ${bad} problems`); process.exitCode = bad ? 1 : 0;

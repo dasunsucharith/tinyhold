@@ -16,11 +16,11 @@ Each stage ends with a version that can be downloaded and played from the Releas
 - Orders for every town under your flag.
 - Longer play: goals to choose from, and more to do in the Present Day and the Future.
 
-**Stage 4: Sound and music (0.20)**
+**Stage 4: Sound and music (0.21), done**
 - Original music in place of, or next to, the composed music.
 - Fuller sounds for people, work, animals and weather.
 
-**Stage 5: Ready for everyone (0.21 to 0.29)**
+**Stage 5: Ready for everyone (0.22 to 0.29)**
 - Several save slots.
 - Speed measured on weaker computers, with settings that suit them.
 - Larger text, other key bindings, controller support.
@@ -29,6 +29,27 @@ Each stage ends with a version that can be downloaded and played from the Releas
 
 **Stage 6: Release (1.0)**
 - The finished game on the Releases page, then on the website and on Steam.
+
+## Ideas from looking around
+
+Found while researching how other games and web engines do things. Each goes into a coming version if it proves worth it.
+
+- **Graphics:** three.js now has a WebGPU renderer with bounced light and better smoothing over time. It is not faster everywhere, so it must be measured on weak and strong computers before a switch.
+- **Physics:** cloth that really hangs and flaps, for flags, washing lines and sails.
+- **Play:** more small surprises. Players of calm building games love detail that appears by itself around what they place, and creatures that answer when they are touched.
+- **Speed:** thin out far grass evenly, and work out sway only where it can be seen.
+
+## New in 0.21.0
+
+- **Original music.** Nineteen written pieces: one for each age, others for night, winter, feasts, battles and the title, and some that can turn up at any time. Older pieces come back in later ages, played by the instruments of the day, and homelands of the early ages have instruments of their own. Quiet stretches lie between pieces.
+- **New instruments**, from bone flute, lyre and lute to violin, piano, clarinet, guitar and synthesizer, all made by the game itself.
+- **You hear what you see.** Hammers, axes, picks, saws and hoes sound on the blow, feet sound like grass, stone, sand, snow or puddles, and people murmur, laugh, cheer and yawn. Sounds come from the side they are on. High above the town they melt into a murmur and the wind.
+- **Animals and birds** have their own voices. Birdsong depends on the land and season and is richest at dawn. Crickets and owls take over at night, cicadas on hot days.
+- **Weather and water:** rain on leaves and on roofs, gusts, streams, waves on wide water, waterfalls and rolling thunder.
+- **Towns:** engines, hoofbeats, sirens, workshops, and a bell at morning, noon and evening, from a conch in the Stone Age to chimes in the Future. Inside a building the street goes quiet, and the clock ticks.
+- **Grass and flowers bend** round people, animals and cars, and rise again behind them.
+- **Stroke an animal** by clicking it.
+- Settings has separate volumes for music, nature and people, shows which piece is playing, and can play another.
 
 ## New in 0.20.1
 

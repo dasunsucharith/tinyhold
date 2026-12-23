@@ -94,7 +94,7 @@ export class Physics {
     if (!t.ready) return true; const W = this.world, S = Math.sin(t.th), C = Math.cos(t.th), at = (s) => [t.x + t.dx * S * s, t.y + C * s, t.z + t.dz * S * s];
     if (t.rest === 0) {
       // a tall rod on a hinge, held back a little by the air in its leaves
-      const air = 0.05 + t.wide * 0.035; t.w += (1.5 * G / t.L * S - air * t.w * Math.abs(t.w)) * dt; t.th += t.w * dt; if (t.th > 0.12 && t.creak++ === 0) t.sound?.tick('creak');
+      const air = 0.05 + t.wide * 0.035; t.w += (1.5 * G / t.L * S - air * t.w * Math.abs(t.w)) * dt; t.th += t.w * dt; if (t.th > 0.12 && t.creak++ === 0) t.sound?.tick('creak', t.x, t.z);
       if (t.w > 0.5 && t.crown < 50 && Math.random() < dt * 34) { const [x, y, z] = at(t.crown + Math.random() * (t.L - t.crown)); this.leaves(t, x, y, z, 1, 1.4); }
       let deep = 0, where = t.L; for (const k of [0.35, 0.55, 0.75, 0.9, 1]) { const s = t.L * k, [x, y, z] = at(s), wet = W.isWater(Math.floor(x), Math.floor(z)), g = wet ? TOP - 0.2 : surfaceY(W, x, z), pad = s >= t.crown ? Math.min(1.7, t.wide * 0.42) : 0.4, d = (g + pad - y) / s; if (d > deep) { deep = d; where = s; } }
       if (deep > 0 && t.w > 0) {
@@ -111,7 +111,7 @@ export class Physics {
     const A = this.a; let wet = 0; for (let s = 1.5; s <= t.L; s += 1.5) { const [x, , z] = at(s); if (this.world.isWater(Math.floor(x), Math.floor(z))) { if (wet++ % 2 === 0) this.splash(x, z, 1.5 * p); } else A.puff(x, surfaceY(this.world, x, z) + 0.2, z, Math.ceil(4 * p), DUST, { g: 0.25, up: 0.9 * p, v: 5 * p, s: 0.6, grow: 1.3, life: 1.9, spread: 1.2 }); }
     if (t.crown < 50) for (let i = 0; i < 9 * p + 2; i++) { const [x, y, z] = at(t.crown + Math.random() * (t.L - t.crown)); this.leaves(t, x + rnd(t.wide * 0.6), y + 0.4, z + rnd(t.wide * 0.6), 4, 1 + p * 1.7); }
     for (let i = 0; i < 4 * p; i++) { const [x, y, z] = at(t.L * (0.4 + Math.random() * 0.6)); this.add(x, y + 0.4, z, 0.1, 0.1, 0.7 + Math.random() * 0.5, t.log, { vx: rnd(3), vz: rnd(3), vy: 2.5 + Math.random() * 3 * p, life: 4 }); }
-    if (A.dist < 130) A.shake = Math.max(A.shake, 0.16 * p); t.sound?.tick(t.hits < 2 ? 'fell' : 'thud');
+    if (A.dist < 130) A.shake = Math.max(A.shake, 0.16 * p); t.sound?.tick(t.hits < 2 ? 'fell' : 'thud', t.x, t.z);
   }
   // The trunk is sawn where it lies, and the logs roll apart.
   saw(t, at) { const n = Math.max(1, Math.min(6, Math.round((Math.min(t.L, 14) - 1) / 2.1))), h = t.th / 2, sn = Math.sin(h), q = [t.dz * sn, 0, -t.dx * sn, Math.cos(h)]; for (let i = 0; i < n; i++) { const [x, y, z] = at(1.2 + i * 2.1); this.add(x, y + 0.1, z, 0.7 * t.fat, 1.95, 0.7 * t.fat, t.log, { q: q.slice(), vx: rnd(0.7) + t.dz * (i % 2 ? 0.9 : -0.9), vz: rnd(0.7) - t.dx * (i % 2 ? 0.9 : -0.9), vy: 1.1, spin: 0.7, log: true, life: 7 + Math.random() * 3, e: 0.15 }); } }
