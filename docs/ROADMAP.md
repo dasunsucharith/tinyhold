@@ -44,6 +44,13 @@ Each stage ends with a version that can be downloaded and played from the Releas
 - First steps taught by doing, one small thing at a time.
 - Fits every window size down to a small laptop or handheld, with larger text and controller play planned in from the start.
 
+**A cinematic, painted look (after the new people)**
+- A colour grade for every time of day, season and kind of land: deep coloured shade, warm light, rich but not harsh colour.
+- A soft glow on fire, lamps, water and the sky, and light around the edges of people and animals so they stand out.
+- Coloured mist in layers, and shafts of light that are easier to see at dawn, at dusk and in forests.
+- More painted colour in the ground, leaves, roofs and cloth: darker at the foot, lighter at the top.
+- A switch between Natural and Cinematic, and it has to run as fast as now.
+
 **Stage 7: Ready for everyone (0.24 to 0.29)**
 - Several save slots.
 - Speed measured on weaker computers, with settings that suit them.
@@ -62,6 +69,14 @@ Found while researching how other games and web engines do things. Each goes int
 - **Physics:** cloth that really hangs and flaps, for flags, washing lines and sails.
 - **Play:** more small surprises. Players of calm building games love detail that appears by itself around what they place, and creatures that answer when they are touched.
 - **Speed:** thin out far grass evenly, and work out sway only where it can be seen.
+
+## New in 0.23.0
+
+- New people. Men, women, boys, girls and babies have real bodies, faces and hands. They blink, smile and move their mouths when they talk.
+- A natural walk, after measurements of real walkers: heel first, a knee that gives, toes that push off, arms that follow late.
+- Skin, hair and faces to suit each of the seven nations, and grey hair in old age.
+- Clothes for every nation in six times, from the Stone Age to the future, with patterns, sashes, capes and hats. Uniforms, armies and court livery are dyed from the same clothes. Some of the costumes are a reconstruction.
+- Babies are carried on a hip, at the chest or tied on the back while a parent works. Prams come with the Industrial Age. A baby is set down to crawl only when it is quiet, dry and warm.
 
 ## New in 0.22.1
 

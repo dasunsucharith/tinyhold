@@ -5,7 +5,7 @@ import { WL, BLOCKED } from '../world/world.js';
 import { ROLES } from './ages.js';
 import { lay } from './command.js';
 
-export const fit = (v, p) => (p.road ? !!bandOf(v, p)?.men.includes(p) : v.people.includes(p));
+export const fit = (v, p) => (p.road ? !!bandOf(v, p)?.men.includes(p) : v.people.includes(p) && !p.held);
 // Traders, messengers and settlers of a town who are on the road right now.
 export const roaming = (v) => v.game.realm.bands.filter((q) => q.kind !== 'army' && q.from === v.id && !q.gone).flatMap((q) => q.men.filter((m) => m.road));
 export const calling = (v, p) => ({ caravan: 'Trader', envoy: 'Messenger', settlers: 'Settler' })[bandOf(v, p)?.kind] ?? 'Traveller';

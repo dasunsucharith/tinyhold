@@ -2,6 +2,13 @@ Tinyhold includes the following works by others.
 The licences of Chromium and its parts are in LICENSES.chromium.html, in the folder where the game is installed.
 
 ======================================================================
+MakeHuman base mesh and targets
+======================================================================
+
+The bodies of the people are shaped from the MakeHuman base mesh and targets,
+released under CC0 1.0 by the MakeHuman team. http://www.makehumancommunity.org
+
+======================================================================
 three.js
 ======================================================================
 

@@ -105,7 +105,7 @@ The `low` setting skips stage 2 and all depth reads (`U.uDeep` is 0). Anything n
 ## Nations (0.22.0)
 
 - `src/sim/nations.js` lists the nations: land, wild biomes, town names, people's names. A village keeps `nation` and `land`; villages from old saves have no nation and keep a plain team flag.
-- `src/sim/lanka.js` plans the Sri Lankan buildings and great works. `src/world/isle.js` draws the shapes only they use (stupa, Kandyan roof, courtyard, rock, viaduct, lotus). `src/render/lanka.js` holds the clothes.
+- `src/sim/lanka.js` plans the Sri Lankan buildings and great works. `src/world/isle.js` draws the shapes only they use (stupa, Kandyan roof, courtyard, rock, viaduct, lotus).
 - `src/render/flags.js` paints each flag once on a canvas and draws all of them as one waving cloth.
 - `src/models/palm.json` is read by the world mesher, which puts a crown on every palm trunk. The leaf cells stay in the world for felling and saves, but are not drawn.
 
@@ -115,6 +115,15 @@ The `low` setting skips stage 2 and all depth reads (`U.uDeep` is 0). Anything n
 - `src/sim/royal.js` holds the household, the audiences and the royal days. `reign()` runs once a second and notices a new ruler, a partner or a birth by comparing with `v.reign`. `v.rite` is the day being kept; `v.march` is a procession on its way and is not saved.
 - In a procession the sim places people straight on the line (`marching()`); carts stop for them.
 - `src/world/royal.js` draws the shapes only palaces use. `src/render/regalia.js` holds royal dress, livery and what people carry.
+
+## People (0.23.0)
+
+- Bodies are made by `tools/blender`: `human.py` (body, from MakeHuman's CC0 base), `people.py` (hair, face, joints, the walk), `costume.py` (`WEAR`: what each nation wears in each time), `carry.py` (babies and pram) and `wear.py`, which thins them, bakes the cloth into a small picture and writes `public/people/<nation><time>.bin`. Remake one set with `-- japan 1`, the babies with `-- baby`.
+- Times are 0 ancient, 1 middle ages, 2 about 1900, 3 today, 4 stone age, 5 the future. `TIME` in `src/render/folk.js` says which age of the world uses which.
+- `src/render/folk.js` loads a set when a land and age first need it and draws everybody who shares a body in one call. The joints of all people go to the graphics card in one table, a row each. There is a near and a far version of each body.
+- `people.js` still decides the pose. Joint offsets come from the body itself, and the size of a stride is measured from its own legs, so feet do not slide. `body.fit` brings gear cut for the old doll (helmets, belts, armour) to the new sizes.
+- Each surface has a role (`PART` and `role()` in `wear.py`): skin, hair, top, lower, hat, cape, sash. Skin and hair are tinted per person, uniforms dye the top and lower, and a hat or cape can be left off.
+- `src/sim/babies.js`: a child under two days old (`BABY`) belongs to a carer. `p.held` means carried and drawn by the carer (`carer.babe`); `p.crawl` means set down. `src/render/nursery.js` draws both, and the pram.
 
 ## Models from Blender (0.22.0)
 

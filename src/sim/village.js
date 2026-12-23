@@ -9,6 +9,7 @@ import { blueprint } from './blueprints.js';
 import { findPath } from './path.js';
 import { meet, converse } from './talk.js';
 import { localDecide } from './minds.js';
+import { babies, isBaby } from './babies.js';
 import { crownland, reign, marching, celebrate, audience, stopRite } from './royal.js';
 import { GOVS, RULES, TEMPERS, ARMS, MOMENTS, FAILS, FIERY } from './history.js';
 
@@ -337,7 +338,7 @@ export class Village {
     if (this.trial) this.stepTrial(dt); this.armory(dt); if ((this.tRule = (this.tRule ?? 2) - dt) < 0) { this.tRule = 5; this.rule(5 / G.DAY); } if (this.rally && G.time > this.rally.till) this.rally = null;
     this.learn(dt * 0.012 * this.pop * this.fx.learn * (1 + this.lag * 0.6));
     for (const b of this.buildings) if (b.role === 'farm' && b.done) this.farmStep(b, dt);
-    nights(this, dt); reign(this, dt); for (const p of [...this.people]) this.stepPerson(p, dt); mingle(this, dt);
+    nights(this, dt); reign(this, dt); for (const p of [...this.people]) this.stepPerson(p, dt); babies(this, dt); mingle(this, dt);
   }
   farmStep(b) { const s = b.grow <= 0.02 ? 0 : b.grow < 0.35 ? 1 : b.grow < 0.8 ? 2 : 3; if (s !== b.stage && !b.fire) this.setStage(b, s); }
   eat(p, day) {
@@ -372,7 +373,7 @@ export class Village {
     p.astray = 0; p.path = path; p.pi = Math.min(1, path.length - 1); return true;
   }
   stepPerson(p, dt) {
-    if (p.band) return;
+    if (p.band || isBaby(this, p)) return;
     const G = this.game, hour = G.sunHour, W = this.w, air = G.weather;
     if (p.cheer > 0) p.cheer -= dt; if (p.hand) return tick(this, p, dt); if (this.march && marching(this, p, dt)) return;
     const danger = G.danger(this), feast = G.feast && !danger && this.food > this.pop * 2, bed = rest(this, p, hour), called = this.fires > 0 && !this.isChild(p) && (p.dept === 'fire' || p.id % 3 === 0), night = (feast && p.shift !== 'night') || (this.march && !danger && !p.hidden && !this.isChild(p) && (this.march.by.has(p.id) || p.id % 3)) || called || this.crime?.who === p.id ? false : bed.home, soaked = air.rain > 0.42 && !feast && (this.isChild(p) || this.ageOf(p) > 60), seek = night || danger || (soaked && !!p.home);
