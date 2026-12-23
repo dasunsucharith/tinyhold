@@ -70,6 +70,11 @@ Found while researching how other games and web engines do things. Each goes int
 - **Play:** more small surprises. Players of calm building games love detail that appears by itself around what they place, and creatures that answer when they are touched.
 - **Speed:** thin out far grass evenly, and work out sway only where it can be seen.
 
+## New in 0.23.2
+
+- Fixed: a town could stay in the same year for ever. Its great building was sometimes placed where the builders could not find the way, so it was given up and started again. Builders now share one long route to a far site, and great buildings go where people can walk to them. Saves that were stuck carry on.
+- The short pause each morning, when a whole town woke and chose its work at once, is gone.
+
 ## New in 0.23.1
 
 - The game opens much faster. The menu is there almost at once, and the land fades in behind it. Textures are painted by background workers and shaders are made ready without a freeze.

@@ -201,8 +201,9 @@ export class Village {
       s += range * 4; if (s < bs) { top.push({ s, x, z, rot, w, d }); top.sort((p, q) => p.s - q.s); if (top.length > 7) { top.pop(); bs = top[6].s; } }
     }
     // only build where a road can go
-    for (const c of top) { const at = [[c.w >> 1, c.d], [c.w, c.d >> 1], [c.w >> 1, -1], [-1, c.d >> 1]][c.rot]; c.road = findPath(this.w, this.x, this.z, c.x + at[0], c.z + at[1], this.x, this.z, { road: true, near: 4, limit: 16000 * (1 + k) }); if (c.road) return c; }
-    return null;
+    let best = null; for (const c of top) { const at = [[c.w >> 1, c.d], [c.w, c.d >> 1], [c.w >> 1, -1], [-1, c.d >> 1]][c.rot]; c.road = findPath(this.w, this.x, this.z, c.x + at[0], c.z + at[1], this.x, this.z, { road: true, near: 4, limit: 16000 * (1 + k) }); if (!c.road) continue; if (!big) return c;
+      const walk = findPath(this.w, this.x, this.z, this.x, this.z, c.x + at[0], c.z + at[1], { near: 1, limit: 60000 }), far = walk ? walk.length : 400 + c.road.length; if (far < 90) return c; if (!best || far < best.far) best = Object.assign(c, { far }); } // a great building goes where people can walk to it, and the shorter the walk the better
+    return best;
   }
   costOf(role) { const R = ROLES[role], k = 1 + this.age * 0.55; return { wood: Math.round(R.wood * k), stone: Math.round(R.stone * k) }; }
   start(role, s = this.findSite(role)) {
@@ -338,7 +339,7 @@ export class Village {
     if (this.trial) this.stepTrial(dt); this.armory(dt); if ((this.tRule = (this.tRule ?? 2) - dt) < 0) { this.tRule = 5; this.rule(5 / G.DAY); } if (this.rally && G.time > this.rally.till) this.rally = null;
     this.learn(dt * 0.012 * this.pop * this.fx.learn * (1 + this.lag * 0.6));
     for (const b of this.buildings) if (b.role === 'farm' && b.done) this.farmStep(b, dt);
-    nights(this, dt); reign(this, dt); for (const p of [...this.people]) this.stepPerson(p, dt); babies(this, dt); mingle(this, dt);
+    nights(this, dt); reign(this, dt); this.asking = 0; for (const p of [...this.people]) this.stepPerson(p, dt); babies(this, dt); mingle(this, dt);
   }
   farmStep(b) { const s = b.grow <= 0.02 ? 0 : b.grow < 0.35 ? 1 : b.grow < 0.8 ? 2 : 3; if (s !== b.stage && !b.fire) this.setStage(b, s); }
   eat(p, day) {
@@ -366,6 +367,13 @@ export class Village {
     const k = (x >> 2) + ',' + (z >> 2) + ',' + (Math.floor(p.x) >> 4) + ',' + (Math.floor(p.z) >> 4), far = (this.deadEnds ??= new Map()), now = this.game.time; if (far.get(k) > now) return false;
     const path = findPath(this.w, this.x, this.z, Math.floor(p.x), Math.floor(p.z), x, z, { near, limit: 7000 + Math.hypot(p.x - x, p.z - z) * 90 }); if (!path) { if (far.size > 400) far.clear(); far.set(k, now + 90); return false; } if (this.streets) while (path.length > 1 && wayAt(this.w, ...path.at(-1)) % 2) path.pop(); // nobody stops in the road
      p.path = path; p.forced = false; p.pi = Math.min(1, path.length - 1); return true; }
+  // A far building site: the way there is worked out once with great patience, and everybody shares it. Each builder joins it at the nearest point.
+  trek(p, x, z, b) {
+    if (!b || Math.hypot(p.x - x, p.z - z) < 45) return false; const now = this.game.time, all = (this.treks ??= new Map()); let w = all.get(b.id);
+    if (!w || w.till < now) { w = { till: now + 60, path: findPath(this.w, this.x, this.z, this.x, this.z, x, z, { near: 1, limit: 60000 }) }; if (!w.path) w.till = now + 15; if (all.size > 20) all.clear(); all.set(b.id, w); }
+    if (!w.path) return false; let i = 0, bd = 1e9; for (let k = 0; k < w.path.length; k++) { const d = Math.hypot(w.path[k][0] - p.x, w.path[k][1] - p.z); if (d < bd) { bd = d; i = k; } }
+    if (!this.go(p, w.path[i][0], w.path[i][1], 1)) return false; p.path.push(...w.path.slice(i + 1).map((q) => [q[0], q[1]])); return true;
+  }
   // Home for the night, however far. Whoever cannot find a way at first waits a little, then takes the least bad way, through trees and shallows if need be.
   homeward(p, x, z) {
     const now = this.game.time; if (p.lost > now) return false; const px = Math.floor(p.x), pz = Math.floor(p.z); let path = findPath(this.w, this.x, this.z, px, pz, x, z, { near: 1, limit: 45000 });
@@ -398,6 +406,7 @@ export class Village {
     p.homing = false; p.near = false;
     if (p.wait > 0) return this.work(p, dt);
     if (p.task) { this.arriveAt(p); return; }
+    if (++this.asking > 8) return; // a few at a time: finding the way is hard work, and a whole town wakes at once
     if (!this.choose(p, hour)) { p.wait = 1 + this.rng.next() * 2; p.task = { k: 'idle' }; }
   }
   // An hour in the park: a bench, a walk round the flower beds, a picnic; swings and the slide for the children.
@@ -413,7 +422,7 @@ export class Village {
   work(p, dt) { p.wait -= dt; p.act = p.task?.act ?? null; if (p.task?.in) { const b = this.building(p.task.in); if (b?.done && !b.fire) p.in = b.id; } if (p.task?.face) p.dir = Math.atan2(p.task.face[0] + 0.5 - p.x, p.task.face[1] + 0.5 - p.z); if (p.task?.k === 'build') this.doBuild(p, dt); else if (p.task?.talk) converse(this, p); if (p.wait <= 0) this.finish(p); }
   drop(p) { const c = p.carry; if (!c) return; this[c.k] = Math.max(this[c.k], Math.min(this[c.k] + c.n, this.room())); p.carry = null; }
   choose(p, hour) {
-    const r = this.rng, W = this.w, set = (t, x, z, near) => { if (!this.go(p, x, z, near)) return false; p.task = t; return true; };
+    const r = this.rng, W = this.w, set = (t, x, z, near) => { if (!(t.k === 'build' && this.trek(p, x, z, this.building(t.b))) && !this.go(p, x, z, near)) return false; p.task = t; return true; };
     if (p.carry) { const s = this.buildings.find((b) => b.role === 'store' && b.done); let x = this.x, z = this.z, n = 4; if (s) { const d = this.plansOf(s).door; x = s.x + d[0]; z = s.z + d[1]; n = 1; } p.thought = `Carrying ${p.carry.k} home`; if (set({ k: 'drop', t: 0.6 }, x, z, n)) return true; this.drop(p); }
     if (this.game.fires.length && !this.isChild(p)) { const f = this.game.fires.find((q) => q.v === this.id); if (f && set({ k: 'douse', t: 1.2, act: 'pour', fire: f, face: [f.x, f.z] }, f.x, f.z, f.b ? 6 : 3)) { if (p.dept === 'fire' && this.age > 4) p.task.act = 'hose'; p.thought = p.dept === 'fire' ? 'Stand back! We have it' : 'Water! Bring water!'; return true; } }
     const G = this.game, air = G.weather, kid = this.isChild(p), duty = p.order && (this.led || p.order.you) && !kid && (hour < 19.5 || p.order.k === 'follow'); if (duty && obey(this, p, set)) return true;
@@ -515,7 +524,7 @@ export class Village {
 
   // ---- saving
   save() {
-    const { game, fx, rng, deadEnds, noRoom, shore, paving, trucks, autos, hold, feet, net, march, ...o } = this; const d = structuredClone({ ...o, mindBusy: false, people: this.people.map((p) => ({ ...p, hand: null, part: null, path: null, task: null, wait: 0, homing: false })), buildings: this.buildings.map(({ ops, ...b }) => b) }); d.rs = rng.s; return d;
+    const { game, fx, rng, deadEnds, treks, noRoom, shore, paving, trucks, autos, hold, feet, net, march, ...o } = this; const d = structuredClone({ ...o, mindBusy: false, people: this.people.map((p) => ({ ...p, hand: null, part: null, path: null, task: null, wait: 0, homing: false })), buildings: this.buildings.map(({ ops, ...b }) => b) }); d.rs = rng.s; return d;
   }
   static load(game, d) { const v = new Village(game, d); const { rs, ...o } = d; Object.assign(v, o); if (d.arms === undefined) { v.arms = Math.max(0, v.age * 2); v.gov = RULES[v.age][0]; } v.rng.s = rs; v.effects(); for (const b of v.buildings) if (!b.done) v.plan(b); return v; }
 }
