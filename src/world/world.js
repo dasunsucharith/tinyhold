@@ -71,6 +71,7 @@ export class World {
     if (this.gen > 1 && home > 62) { // painted canyons: stepped mesas with flat tops
       const { t, m: wet } = this.climate(x, z); if (t > 0.68 && wet < 0.4) { const k = clamp(Math.min((t - 0.68) / 0.05, (0.4 - wet) / 0.05, (noise2(x / 90, z / 90, s + 312) - 0.5) / 0.05), 0, 1), soft = this.home === 'temperate' ? 1 : smooth(62, 120, home), n = noise2(x / 27, z / 27, s + 316) * 0.75 + noise2(x / 9, z / 9, s + 317) * 0.25; if (k > 0) h += k * soft * (smooth(0.49, 0.52, n) * 8 + smooth(0.59, 0.62, n) * 8 + smooth(0.7, 0.73, n) * 7); }
     }
+    if (this.home === 'lanka' && home < 230) h = this.lankaShape(x, z, h);
     // the great river that every settlement remembers, plus wandering side rivers
     const dr = Math.abs(z - (47 + 13 * Math.sin(x / 37 + s % 7) + 6 * Math.sin(x / 17)));
     if (dr < 22) h = lerp(WL - 4, h, smooth(3.5, 21, dr));
@@ -78,12 +79,25 @@ export class World {
     if (home > 60 && wr < 0.045) h = lerp(WL - 3, h, Math.max(smooth(0.008, 0.045, wr), m * 0.7));
     return clamp(Math.round(h), 9, 82);
   }
+  // The homeland of Sri Lanka in small: rice terraces to the west, tea hills to the north, a great rock to the east, a palm coast to the south.
+  lankaAt(x, z) {
+    const s = this.seed, n = noise2(x / 23, z / 23, s + 820) - 0.5; return { n, tea: Math.max(smooth(48, 26, Math.hypot(x - 90, z + 84) + n * 22), smooth(44, 24, Math.hypot(x + 96, z + 80) + n * 22)), paddy: Math.hypot((x + 88) / 33, (z + 5) / 24) + n * 0.35, rock: Math.hypot(x - 102, z + 8) / 12.5 + (noise2(x / 5, z / 5, s + 822) - 0.5) * 0.3, bay: Math.hypot(x / 86, (z - 128) / 38) + n * 0.28 };
+  }
+  lankaShape(x, z, h) {
+    const o = this.lankaAt(x, z), s = this.seed;
+    if (o.tea > 0) h = lerp(h, 30 + noise2(x / 25, z / 25, s + 821) * 19 + noise2(x / 9, z / 9, s + 823) * 3, o.tea);
+    if (o.paddy < 1.35) h = lerp(29 + clamp(Math.floor((-x - 56) / 8 + o.n * 2.4), 0, 8), h, smooth(1, 1.35, o.paddy));
+    if (o.rock < 1.7) { const k = o.rock + 0.05 * Math.sin(Math.atan2(z + 8, x - 102) * 9 + s % 5); h = k < 0.84 ? 61 - k * k * 5 : k < 1.16 ? lerp(57.5, 37, ((k - 0.84) / 0.32) ** 0.8) : lerp(37, h, smooth(1.16, 1.7, k)); }
+    if (o.bay < 1) h = lerp(WL - 8, WL + 1, smooth(0.5, 1, o.bay)); else if (o.bay < 1.75) h = lerp(WL + 1, h, smooth(1.22, 1.75, o.bay));
+    return h;
+  }
   climate(x, z) {
-    if (this.gen > 1) { const s = this.seed, f = smooth(62, 150, Math.hypot(x, z)), n = (k) => clamp((noise2(x / 165, z / 165, s + k) - 0.5) * 1.55 + 0.5, 0, 1); return { t: lerp(this.hc[0], n(300), f), m: lerp(this.hc[1], n(301), f) }; }
+    if (this.gen > 1) { const s = this.seed, f = this.home === 'lanka' ? smooth(190, 300, Math.hypot(x, z)) : smooth(62, 150, Math.hypot(x, z)), n = (k) => clamp((noise2(x / 165, z / 165, s + k) - 0.5) * 1.55 + 0.5, 0, 1); return { t: lerp(this.hc[0], n(300), f), m: lerp(this.hc[1], n(301), f) }; }
     const s = this.seed, f = smooth(90, 230, Math.hypot(x, z));
     return { t: lerp(0.5, noise2(x / 300, z / 300, s + 300), f), m: lerp(0.52, noise2(x / 260, z / 260, s + 301), f) };
   }
   biome(x, z) {
+    if (this.home === 'lanka' && Math.hypot(x, z) < 215) { const o = this.lankaAt(x, z); if (o.bay < 1.75) return 'coast'; if (o.paddy < 1) return 'paddy'; if (o.tea > 0.4) return 'tea'; if (Math.hypot(x, z) < 130) return 'jungle'; }
     const { t, m } = this.climate(x, z), s = this.seed;
     if (this.gen > 1) {
       if (t < 0.22) return 'snow';
@@ -106,16 +120,17 @@ export class World {
     const home = Math.hypot(x, z);
     if (home < 17) return null;
     const b = this.biome(x, z);
-    let p = { snow: 0.34, desert: 0.05, cherry: 0.4, forest: 0.66, plains: 0.075, jungle: noise2(x / 26, z / 26, s + 314) > 0.5 ? 0.34 : 0.04, bamboo: noise2(x / 22, z / 22, s + 314) > 0.4 ? 0.85 : 0.1, savanna: 0.055, maple: 0.55, meadow: 0.03, lavender: 0.035, badlands: 0.025 }[b];
-    if (this.home !== 'temperate' && home < 150 && p < 0.14 && b !== 'jungle' && b !== 'bamboo') p = b === 'badlands' ? 0.1 : 0.16; // a green belt around dry homes
+    let p = { snow: 0.34, desert: 0.05, cherry: 0.4, forest: 0.66, plains: 0.075, jungle: noise2(x / 26, z / 26, s + 314) > 0.5 ? 0.34 : 0.04, bamboo: noise2(x / 22, z / 22, s + 314) > 0.4 ? 0.85 : 0.1, savanna: 0.055, maple: 0.55, meadow: 0.03, lavender: 0.035, badlands: 0.025, coast: 0.52, paddy: 0, tea: 0.07 }[b];
+    if (this.home !== 'temperate' && home < 150 && p < 0.14 && !['jungle', 'bamboo', 'paddy', 'tea'].includes(b)) p = b === 'badlands' ? 0.1 : 0.16; // a green belt around dry homes
     if (home < 45) p *= 0.45; if (this.gen > 1 && b === 'snow') p = noise2(x / 34, z / 34, s + 315) > 0.52 ? 0.36 : 0.04;
     if (r > p) return null;
     let h = this.baseHeight(x, z); const f = this.gen > 1 && this.fallAt(x, z);
     if (f) { const o = this.fallShape(f, x, z, h); if (o.u > -38 && o.u < 5 && Math.abs(o.v) < 8) return null; h = o.h; }
     if (h <= WL + 1 || h > 60) return null;
     const q = hash2(gx, gz, s + 403), v = Math.floor(hash2(gx, gz, s + 404) * TREE_VARIANTS);
-    let type = 'oak';
-    if (b === 'snow' || h > 46) type = 'pine';
+    let type = 'oak'; const isle = this.home === 'lanka' && home < 230; if (isle && this.lankaAt(x, z).rock < 1.35) return null;
+    if (isle) type = b === 'coast' ? 'palm' : b === 'tea' ? (q < 0.7 ? 'great' : 'oak') : q < 0.45 ? 'jungle' : q < 0.84 ? 'palm' : 'great';
+    else if (b === 'snow' || h > 46) type = 'pine';
     else if (b === 'jungle') type = q < 0.7 ? 'jungle' : q < 0.85 ? 'palm' : 'great';
     else if (b === 'bamboo') type = q < 0.93 ? 'bamboo' : 'cherry';
     else if (b === 'savanna') type = q < 0.86 ? 'acacia' : 'baobab';
@@ -132,7 +147,7 @@ export class World {
     const c = { cx, cz, key: key(cx, cz), vox: new Uint8Array(CS * CS * H), ground: new Uint8Array(CS * CS), occ: new Uint8Array(CS * CS), trees: [], maxY: 0, edited: false, dirty: true };
     const s = this.seed, ox = cx * CS, oz = cz * CS, W = CS + 2, hs = new Uint8Array(W * W);
     for (let z = -1; z <= CS; z++) for (let x = -1; x <= CS; x++) hs[(z + 1) * W + x + 1] = this.height(ox + x, oz + z);
-    let maxY = WL;
+    let maxY = WL; const isle = this.home === 'lanka' && Math.hypot(ox + 16, oz + 16) < 240;
     for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
       const wx = ox + x, wz = oz + z, i = z * CS + x, p = (z + 1) * W + x + 1, h = hs[p];
       const slope = Math.max(Math.abs(h - hs[p - 1]), Math.abs(h - hs[p + 1]), Math.abs(h - hs[p - W]), Math.abs(h - hs[p + W]));
@@ -145,11 +160,15 @@ export class World {
       else if (slope >= 3 || h > 48 + r * 6) { top = r < 0.25 ? B.MOSS : B.STONE; sub = B.STONE; }
       else if (b === 'forest') top = B.GRASS2;
       else if (b === 'jungle' || b === 'bamboo') top = B.GRASS2; else if (b === 'savanna' || (this.gen < 2 && this.climate(wx, wz).t > 0.66)) top = B.GRASSDRY;
+      let bund = false, wet = false, crop = 0; const rock = isle && this.lankaAt(wx, wz).rock < 1.12;
+      if (rock) { top = h > 57 && r < 0.7 ? B.GRASS2 : r < 0.5 ? B.HONEY : B.HONEY2; sub = B.HONEY; }
+      else if (isle && b === 'paddy' && h > WL + 2) { // flooded and planted fields between low banks
+        const fz = Math.floor((wz + 400) / 11), f = hash2(h, fz, s + 824); bund = (wz + 400) % 11 === 0 || Math.min(hs[p - 1], hs[p + 1], hs[p - W], hs[p + W]) < h || slope > 1; if (bund) top = B.GRASS2; else { top = B.SOIL; wet = f < 0.3; crop = f < 0.55 ? B.CROP1 : f < 0.85 ? B.CROP2 : B.CROP3; } }
       const v = c.vox, bad = b === 'badlands' && h > WL + 1, fall = this.gen > 1 && this.fallAt(wx, wz), fs = fall ? this.fallShape(fall, wx, wz, h) : null;
       if (fs?.water) { top = r < 0.5 ? B.GRAVEL : B.SAND; sub = B.STONE; }
       for (let y = 0; y <= h; y++) {
         const d = h - y;
-        v[(y * CS + z) * CS + x] = d === 0 ? top : bad && y > WL - 6 ? [B.REDROCK, B.REDROCK2, B.REDROCK, B.REDROCK3, B.REDROCK2, B.TERRA][(y + Math.floor(noise2(wx / 30, wz / 30, s + 505) * 3)) % 6] : d < 4 ? sub : y < 7 ? B.DEEP : hash2(wx * 3 + y * 131, wz * 5 + y * 17, s) < 0.02 ? B.ORE : B.STONE;
+        v[(y * CS + z) * CS + x] = d === 0 ? top : bad && y > WL - 6 ? [B.REDROCK, B.REDROCK2, B.REDROCK, B.REDROCK3, B.REDROCK2, B.TERRA][(y + Math.floor(noise2(wx / 30, wz / 30, s + 505) * 3)) % 6] : d < 4 ? sub : y < 7 ? B.DEEP : rock && y > WL + 3 ? (noise2((wx + wz) / 9, y / 4, s + 825) > 0.52 ? B.HONEY : B.HONEY2) : hash2(wx * 3 + y * 131, wz * 5 + y * 17, s) < 0.02 ? B.ORE : B.STONE;
       }
       for (let y = h + 1; y <= WL; y++) v[(y * CS + z) * CS + x] = B.WATER;
       c.ground[i] = h;
@@ -157,10 +176,13 @@ export class World {
         c.occ[i] = BLOCKED; if (fs.water) v[(fs.water * CS + z) * CS + x] = B.WATER; for (let y = fs.from; y <= fs.to && fs.to; y++) v[(y * CS + z) * CS + x] = B.FALLS;
         maxY = Math.max(maxY, fs.water, fs.to); continue;
       }
+      if (wet) { v[(h * CS + z) * CS + x] = B.WATER; c.ground[i] = h - 1; c.occ[i] = BLOCKED; maxY = Math.max(maxY, h); continue; }
       // undergrowth
       const q = hash2(wx, wz, s + 501), meadow = noise2(wx / 13, wz / 13, s + 502);
       let d = 0;
-      if (h < WL) { if (h > WL - 3 && q < 0.05) v[((WL + 1) * CS + z) * CS + x] = B.LILY; }
+      if (crop) d = q < 0.94 ? crop : 0;
+      else if (isle && b === 'tea' && h > WL + 2 && slope < 3 && Math.floor(wx * 0.75 + wz * 0.66 + meadow * 9 + 900) % 3) d = q < 0.96 ? B.BUSH : 0;
+      else if (h < WL) { if (h > WL - 3 && q < 0.05) v[((WL + 1) * CS + z) * CS + x] = B.LILY; }
       else if (top === B.SAND && b !== 'desert' && h <= WL + 1) { if (q < 0.13) d = B.REED; else if (q > 0.97) d = B.PEBBLE; }
       else if (top === B.GRASS || top === B.GRASS2 || top === B.GRASSDRY) {
         const dense = b === 'jungle' ? 0.6 : top === B.GRASS2 ? 0.44 : 0.3;

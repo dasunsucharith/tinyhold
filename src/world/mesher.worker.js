@@ -3,6 +3,7 @@
 import { OPAQUE, DECO, B, BLOCKS, isLeaf, isLog } from './blocks.js';
 import { land, NAT } from './surface.js';
 import { Arch } from './arch.js';
+import PALM from '../models/palm.json';
 const CS = 32, P = 34, G = 36, S = 16, BIAS = 64; // shapes are thought out in 1/16 of a cell and stored in 1/64, shifted so nothing goes below zero
 const SX = 1, SZ = P, SY = P * P;
 const AX = [[0, SX, SY, SZ, 0, 1, 2, 1], [1, -SX, SY, SZ, 0, 1, 2, -1], [2, SY, SZ, SX, 1, 2, 0, 1], [3, -SY, SZ, SX, 1, 2, 0, -1], [4, SZ, SX, SY, 2, 0, 1, 1], [5, -SZ, SX, SY, 2, 0, 1, -1]];
@@ -55,6 +56,12 @@ function tube(buf, x, z, y0, y1, r0, r1, id, sides, ao = 3) {
 // A root flaring out of the foot of a trunk, and a bough climbing into the crown.
 function limb(buf, ax, ay, az, bx, by, bz, r0, r1, id, sides) { const dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz) || 1, h = Math.hypot(dx, dz) || 1, ux = -dz / h, uz = dx / h, vx = -dy * uz / l, vy = (dx * dx + dz * dz) / (h * l), vz = dy * ux / l, wx = -dx * dy / (h * l), wy = h / l, wz = -dz * dy / (h * l); void vx; void vy; void vz; for (let i = 0; i < sides; i++) { const f = (t) => { const c = Math.cos(t), s = Math.sin(t); return [ux * c + wx * s, wy * s, uz * c + wz * s]; }, n = f(i / sides * 6.2832), m = f((i + 1) / sides * 6.2832), a = pack(...n), b = pack(...m); buf.v(ax + n[0] * r0, ay + n[1] * r0, az + n[2] * r0, id, 0, 3, 0, a); buf.v(ax + m[0] * r0, ay + m[1] * r0, az + m[2] * r0, id, 0, 3, 0, b); buf.v(bx + m[0] * r1, by + m[1] * r1, bz + m[2] * r1, id, 0, 3, 0, b); buf.v(bx + n[0] * r1, by + n[1] * r1, bz + n[2] * r1, id, 0, 3, 0, a); } }
 const root5 = (buf, x, y, z, a, len, id) => limb(buf, x, y + 7, z, x + Math.cos(a) * len, y - 2, z + Math.sin(a) * len, 4, 1, id, 5);
+// The crown of a palm, modelled in Blender (tools/blender/palm.py): young fronds on top, full ones around, old ones hanging, nuts between.
+function crown(leaf, solid, X, Y, Z, lod) {
+  const put = (buf, Q, turn, tilt, k, id, ao, every = 1) => { const c = Math.cos(turn), s = Math.sin(turn), ct = Math.cos(tilt), st = Math.sin(tilt), f = k / 4, R = (x, y, z) => { const a = x * ct - y * st, b = x * st + y * ct; return [a * c - z * s, b, a * s + z * c]; }; for (let i = 0; i < Q.length; i++) { if (every > 1 && i > 5 && ((i - 6) >> 1) % every) continue; const q = Q[i], n = R(q[12], q[13], q[14]), nn = pack(...n); for (let j = 0; j < 12; j += 3) { const p = R(q[j], q[j + 1], q[j + 2]), far = Math.abs(q[j]) > 90 ? 6 : 2; buf.v(X + p[0] * f, Y + p[1] * f, Z + p[2] * f, id, 2, i < 6 ? 2 : ao, buf === leaf ? far << 4 : 0, nn); } } };
+  const e = lod ? 2 : 1, ring = (Q, n, id, ao, at) => { const o = rnd() * 6.283; for (let i = 0; i < n; i++) put(leaf, Q, o + (i + (rnd() - 0.5) * 0.45) / n * 6.283, (rnd() - 0.5) * 0.36 + at, 0.88 + rnd() * 0.14, id, ao, e); };
+  ring(PALM.young, lod ? 2 : 4, B.JLEAF2, 3, 0); ring(PALM.full, lod ? 6 : 7, B.PALM, 3, 0); ring(PALM.old, lod ? 3 : 5, B.ACACIA, 2, 0.05); if (!lod) put(solid, PALM.nuts, rnd() * 6, 0, 1, B.SAFFRON, 3);
+}
 function plant(buf, id, x, y, z, wx, wz) {
   const r = h3(wx, y, wz), a = r & 7, b = (r >> 3) & 7, X = x * S, Y = y * S + OY, Z = z * S; seed = r | 1; const at = () => 2 + rnd() * 12, turn = () => rnd() * 6.283;
   const tuft = (n, len, wid, lean, k = id, mode = 0) => { for (let i = 0; i < n; i++) blade(buf, X + at(), Y, Z + at(), len * (0.7 + rnd() * 0.6), wid, lean * (0.4 + rnd()), turn(), k, mode); };
@@ -163,6 +170,7 @@ self.onmessage = ({ data: m }) => {
   const roofTop = (x, z, y) => { if (x < -1 || z < -1 || x > CS || z > CS) return -1; for (const d of [0, 1, -1, 2, -2]) if (y + d > 0 && kind[O + (y + d) * SY + z * SZ + x] === 4) return y + d + 1; return -1; };
   for (let y = 0; y < top; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const p = O + y * SY + z * SZ + x, id = vox[p], X = x * S, Y = y * S, Z = z * S; if (!id) continue; const k = kind[p], g0 = gi(x, z), foot = y === gnd[g0] + 1 && !hard[g0] && (k === 2 || k === 3 || DECO[id]) ? ground(X + 8, Z + 8) - Y : 0;
+    if (id === B.PALM) { if (vox[p - SY] === B.PLANK) { seed = h3(ox + x, y, oz + z) | 1; crown(leaf, solid, X + 8, Y + 2, Z + 8, lod); } continue; }
     if (k === 2) {
       let gx = 0, gy = 0, gz = 0, open = 0; for (const [n, a, b, c] of [[SX, 1, 0, 0], [-SX, -1, 0, 0], [SY, 0, 1, 0], [-SY, 0, -1, 0], [SZ, 0, 0, 1], [-SZ, 0, 0, -1]]) if (kind[p + n] !== 2) { open++; gx += a; gy += b; gz += c; }
       if (!open) continue;

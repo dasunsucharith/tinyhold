@@ -4,7 +4,8 @@ import { Game } from './sim/game.js';
 import { Stage } from './render/stage.js';
 import { Terrain } from './render/terrain.js';
 import { Actors } from './render/actors.js';
-import { ANIMALS, LANDS } from './render/animals.js';
+import { ANIMALS, LANDS, here } from './render/animals.js';
+import { NATIONS } from './sim/nations.js';
 import { U } from './render/materials.js';
 import { raycast } from './core/ray.js';
 import * as E from './sim/embody.js';
@@ -33,7 +34,7 @@ class App {
   // ---- sessions
   get playing() { return this.mode === 'god' || this.mode === 'lead'; }
   use(game) { this.me = null; this.top = false; this.game = game; this.squad = []; this.army = 0; this.site = 0; this.terrain.setWorld(game.world); this.actors.game = game; this.actors.wild.clear(); this.actors.rooms.clear(); this.actors.cars = []; this.actors.parts = []; this.actors.phys.clear(); this.actors.war.clear(); this.linkMind(); }
-  begin(mode, seedText, home) { let seed = 0; if (seedText) for (const c of seedText) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) | 0; else seed = 1 + Math.floor(Math.random() * 99999); this.use(new Game(Math.abs(seed) || 7, null, home)); if (mode === 'god') this.game.realm.strife = 'peace'; this.did.clear(); this.sound.start(); this.setMode(mode); this.ui.start(); this.ui.toast('Tinyhold', this.game.home.year()); }
+  begin(mode, seedText, nation) { let seed = 0; if (seedText) for (const c of seedText) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) | 0; else seed = 1 + Math.floor(Math.random() * 99999); this.use(new Game(Math.abs(seed) || 7, null, undefined, nation)); if (mode === 'god') this.game.realm.strife = 'peace'; this.did.clear(); this.sound.start(); this.setMode(mode); this.ui.start(); this.ui.toast(this.game.home.name, `${NATIONS[nation]?.name ?? 'Tinyhold'}, ${this.game.home.year()}`); }
   resume() { try { this.use(new Game(0, this.saved)); this.sound.start(); this.setMode(this.saved.mode === 'player' || this.saved.mode === 'lead' ? 'lead' : 'god'); this.ui.start(); this.ui.toast(this.game.home.name, `${AGES[this.game.home.age].name}, ${this.game.home.year()}`); } catch (e) { console.error(e); this.ui.toast('That save could not be opened', 'It is untouched. You can still start a new village.'); this.use(new Game(7)); } }
   async save() { if (this.mode === 'title') return false; try { const d = this.game.save(); d.mode = this.mode === 'watch' ? this.base : this.mode; await writeSave(d); this.lastSave = performance.now(); return true; } catch (e) { console.error(e); return false; } }
   linkMind() { this.game.askMind = mind.on && mind.model ? (v) => mind.decide(v, this.game) : null; }
@@ -182,7 +183,7 @@ class App {
   discover(dt) {
     if ((this.discT = (this.discT ?? 6) - dt) > 0) return; this.discT = 1; const s = this.game.seen, W = this.game.world, x = Math.floor(this.cam.x), z = Math.floor(this.cam.z), k = this.actors.wild.near; let land = W.biome(x, z);
     for (const f of W.fallsNear(x, z, 60)) if (!s.l.falls) land = 'falls';
-    if (LANDS[land] && !s.l[land]) { s.l[land] = 1; this.ui.found(LANDS[land], Object.keys(s.l).length, Object.keys(LANDS).length, true); } else if (k && !s.a[k]) { s.a[k] = 1; this.ui.found(ANIMALS[k].name, Object.keys(s.a).length, Object.keys(ANIMALS).length); } else return;
+    if (LANDS[land] && !s.l[land]) { s.l[land] = 1; this.ui.found(LANDS[land], Object.keys(s.l).length, Object.keys(here(LANDS, this.game.world.home)).length, true); } else if (k && !s.a[k]) { s.a[k] = 1; this.ui.found(ANIMALS[k].name, Object.keys(s.a).length, Object.keys(here(ANIMALS, this.game.world.home)).length); } else return;
     this.discT = 7; this.sound.discover(); this.ui.journal(null);
   }
   // Rings under everyone chosen, and the plot under the pointer.

@@ -101,3 +101,15 @@ The `low` setting skips stage 2 and all depth reads (`U.uDeep` is 0). Anything n
 - `src/sound/world.js` listens to what `actors` draws. `WORK` repeats the timing of the poses in `people.js`, so a changed pose needs the same change there. `ear()` turns a place into loudness and side; single sounds are capped, and everything lasting (engines, crowd, rain) is one loop each.
 - `src/audio.js` is the mixing desk. Outdoor sound runs through one filter that closes when a building is entered.
 - Grass: `actors.tread()` passes the 24 nearest walkers, with where they were a moment ago, to the land shader (`uTread`, `uTrail`).
+
+## Nations (0.22.0)
+
+- `src/sim/nations.js` lists the nations: land, wild biomes, town names, people's names. A village keeps `nation` and `land`; villages from old saves have no nation and keep a plain team flag.
+- `src/sim/lanka.js` plans the Sri Lankan buildings and great works. `src/world/isle.js` draws the shapes only they use (stupa, Kandyan roof, courtyard, rock, viaduct, lotus). `src/render/lanka.js` holds the clothes.
+- `src/render/flags.js` paints each flag once on a canvas and draws all of them as one waving cloth.
+- `src/models/palm.json` is read by the world mesher, which puts a crown on every palm trunk. The leaf cells stay in the world for felling and saves, but are not drawn.
+
+## Models from Blender (0.22.0)
+
+- Each model is a script in `tools/blender`, so it can be made again and changed step by step. `common.py` turns profiles into shapes, shades the nooks, and writes a small file to `src/models`. `src/render/models.js` loads those files, and `actors.kit.put(name, ...)` draws them.
+- To make one: `"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python tools/blender/flagpole.py`. Add `-- --preview <path>` for pictures and a file in `art` to open in Blender.

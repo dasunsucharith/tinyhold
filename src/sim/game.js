@@ -15,14 +15,15 @@ export const DISASTERS = {
 };
 import { modernise, chart } from './streets.js';
 import { landOf } from './lands.js';
-import { KINDS, YIELD, FEASTS, WARMFEASTS, pickSky, snows } from './sky.js';
+import { KINDS, YIELD, feastsOf, pickSky, snows } from './sky.js';
+import { NATIONS, nationFor } from './nations.js';
 const NAMES = ['Tinyhold', 'Mossford', 'Larkmere', 'Copperdell', 'Wrenfield', 'Alderwick', 'Pebblebrook', 'Thistledown', 'Harrowgate', 'Silverfen', 'Oakhollow', 'Duskwater', 'Marrowby', 'Hollin Cross', 'Eastmarch', 'Fernhythe', 'Stonewell', 'Goldmoor', 'Kettlebay', 'Ravenscar'];
 const PEOPLES = 6; // how many begin; others are founded along the way
 
 export class Game {
-  constructor(seed, load, home) {
+  constructor(seed, load, home, nation) {
     this.DAY = 60; this.SEASON_DAYS = 3;
-    this.world = load ? World.load(load.world) : new World(seed, undefined, home);
+    this.nation = NATIONS[nation] ? nation : undefined; this.world = load ? World.load(load.world) : new World(seed, undefined, NATIONS[nation]?.land ?? home);
     this.time = this.DAY * 0.3; this.season = 0; this.seasonT = 0; this.events = []; this.fires = []; this.disasters = []; this.chronicle = [];
     this.weather = { rain: 0, wind: 0.15, cloud: 0.15, cold: 0, heat: 0, quake: 0, fog: 0, dust: 0, snow: 0, wet: 0, snowing: false }; this.sky = { kind: 'fair', left: this.DAY * 0.7, bow: 0 }; this.snowmen = []; this.feast = null; this.feasted = -1;
     this.trouble = 'calm'; this.seen = { a: {}, l: {} }; this.mindEvery = 45; this.askMind = null; this.villages = []; this.rng = new Rng((seed || 1) * 7 + 3); this.tick = 0; this.lockSeason = false;
@@ -43,7 +44,7 @@ export class Game {
   log(v, text, big) { const e = { id: (this.chronicle.at(-1)?.id ?? 0) + 1, v: v?.id ?? 0, year: v ? v.year() : '', text, big }; this.chronicle.push(e); if (this.chronicle.length > 260) { const i = this.chronicle.findIndex((q) => q.v !== 0); this.chronicle.splice(i < 0 || i > 200 ? 0 : i, 1); } if (!v || v.id === 0) this.emit({ t: 'log', e }); }
 
   settle(seed) {
-    const home = new Village(this, { id: 0, name: NAMES[0], x: 0, z: 0, cap: 150, hue: 0, land: this.world.home, seed: seed * 13 + 1 }); this.villages.push(home); home.found(6);
+    const home = new Village(this, { id: 0, name: NATIONS[this.nation]?.towns[0] ?? NAMES[0], x: 0, z: 0, cap: 150, hue: 0, land: this.world.home, nation: this.nation, seed: seed * 13 + 1 }); this.villages.push(home); home.found(6);
     this.peoples(PEOPLES);
     this.log(home, 'Six people stop walking. This place, they say. Here.', true);
   }
@@ -61,7 +62,7 @@ export class Game {
     return true;
   }
   townAt(x, z, { age = 0, n = 6, from = null } = {}) {
-    const i = this.villages.length, seed = this.world.seed, free = NAMES.filter((q) => !this.villages.some((v) => v.name === q)), v = new Village(this, { id: i, name: free[Math.floor(hash2(i, 8, seed) * free.length)] ?? `New ${NAMES[i % NAMES.length]}`, x, z, cap: 46, hue: i, land: landOf(this.world.biome(x, z)), seed: seed * 17 + i, flag: from ? from.flag : i });
+    const i = this.villages.length, seed = this.world.seed, biome = this.world.biome(x, z), nation = from ? from.nation : this.home.nation && nationFor(biome, this.villages.map((v) => v.nation), hash2(i, 21, seed)), own = NATIONS[nation]?.towns ?? [], open = (L) => L.filter((q) => !this.villages.some((v) => v.name === q)), free = open(own).length ? open(own) : open(NAMES), v = new Village(this, { id: i, name: free[Math.floor(hash2(i, 8, seed) * free.length)] ?? `New ${NAMES[i % NAMES.length]}`, x, z, cap: 46, hue: i, land: NATIONS[nation]?.land ?? landOf(biome), nation, seed: seed * 17 + i, flag: from ? from.flag : i });
     if (from) { v.techs = [...from.techs]; age = from.age; v.arms = from.arms; v.gov = from.gov; } else if (age) { v.techs = TECHS.filter((t) => t.age < age).map((t) => t.key); v.arms = age * 2; v.gov = RULES[age][0]; }
     v.age = age; v.food += age * 40; v.wood += age * 70; v.stone += age * 70; this.villages.push(v); v.found(n); return v;
   }
@@ -94,7 +95,7 @@ export class Game {
     to('wet', !w.snowing && w.rain > 0.1 ? 1 : 0, w.rain > 0.1 ? 0.07 : 0.018 + w.heat * 0.05);
     for (const m of this.snowmen) if (w.snow < 0.36) m.n -= dt * 0.03; if (this.snowmen.some((m) => m.n <= 0)) this.snowmen = this.snowmen.filter((m) => m.n > 0);
     // one feast in the middle of every season
-    const sd = this.seasonT / this.DAY, h = this.hour; if (!this.feast && !this.lockSeason && this.feasted !== this.season && sd >= 1 && h > 15 && h < 17 && still && !this.fires.length && this.day > 1.5) { this.feasted = this.season; const [name, line] = (cold ? FEASTS : WARMFEASTS)[this.season]; this.feast = { name, s: this.season }; this.log(this.home, `${name}. ${line}`, true); this.emit({ t: 'feast', name, line, x: this.home.x, y: this.home.y, z: this.home.z }); }
+    const sd = this.seasonT / this.DAY, h = this.hour; if (!this.feast && !this.lockSeason && this.feasted !== this.season && sd >= 1 && h > 15 && h < 17 && still && !this.fires.length && this.day > 1.5) { this.feasted = this.season; const [name, line] = feastsOf(this.land)[this.season]; this.feast = { name, s: this.season }; this.log(this.home, `${name}. ${line}`, true); this.emit({ t: 'feast', name, line, x: this.home.x, y: this.home.y, z: this.home.z }); }
     if (this.feast && (h > 22.6 || h < 14 || !still)) this.feast = null;
   }
   get land() { return this.world.home ?? 'temperate'; }

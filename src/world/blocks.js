@@ -42,6 +42,8 @@ def('LAVENDER', 0x9a78e0, 5, deco); def('SUNFLOWER', 0xffc02e, 5, deco); def('TA
 def('FALLS', 0xbfeaf5, 0, { opaque: false, solid: false });
 export const BLOCKS = defs;
 def('PAINTG', 0x3f7a5c);
+// 0.22.0: clay stone, lotus pinks, saffron cloth and the honey-coloured rock
+def('LATERITE', 0xa8593c, 0, { hard: 2 }); def('LOTUS', 0xb8408a); def('LOTUSL', 0xec9ac4); def('SAFFRON', 0xf0902c); def('HONEY', 0xc98f58, 0, { hard: 3 }); def('HONEY2', 0xa87245, 0, { hard: 3 }); def('LAGOON', 0x5fb0ae);
 export { B };
 export const OPAQUE = new Uint8Array(256), SOLID = new Uint8Array(256), DECO = new Uint8Array(256);
 for (const d of defs) { OPAQUE[d.id] = +d.opaque; SOLID[d.id] = +d.solid; DECO[d.id] = +d.deco; }

@@ -4,8 +4,9 @@ import { Rng } from '../core/noise.js';
 import { B } from '../world/blocks.js';
 import { STYLE, ROLES } from './ages.js';
 import { styleOf, landHome } from './lands.js';
+import { lanka } from './lanka.js';
 
-const NAT = new Uint8Array(256), SOFTB = new Uint8Array(256); for (const k of ['PATH', 'PAVE', 'GRASS', 'ROADCOB']) NAT[B[k]] = 1; for (const k of ['LEAF', 'LEAF2', 'BLOSSOM', 'BUSH', 'GRASS']) SOFTB[B[k]] = 1;
+const NAT = new Uint8Array(256), SOFTB = new Uint8Array(256); for (const k of ['PATH', 'PAVE', 'GRASS', 'ROADCOB']) NAT[B[k]] = 1; for (const k of ['LEAF', 'LEAF2', 'JLEAF', 'JLEAF2', 'BLOSSOM', 'BUSH', 'GRASS', 'GRASS2']) SOFTB[B[k]] = 1;
 class Plan {
   constructor(w, d) { this.w = w; this.d = d; this.m = new Map(); this.own = new Map(); this.parts = []; this.cur = 0; this.smoke = []; this.crops = []; this.spin = null; this.glow = null; this.open = false; }
   set(x, y, z, id) { if (y >= 56) return; const k = x + 64 + (z + 64) * 256 + (y + 8) * 65536; this.m.set(k, id); if (this.cur) this.own.set(k, this.cur); else this.own.delete(k); }
@@ -53,7 +54,8 @@ function body(p, S, r, x0, z0, x1, z1, floors, o = {}) {
     }
   }
   const mx = Math.floor((x0 + x1) / 2), mz = Math.floor((z0 + z1) / 2);
-  if (shape === 'gable') p.gable(x0, z0, x1, z1, top, roof, wall, o.alongX ?? r.chance(0.5));
+  if (shape === 'none') { /* whoever asked will roof it */ }
+  else if (shape === 'gable') p.gable(x0, z0, x1, z1, top, roof, wall, o.alongX ?? r.chance(0.5));
   else if (shape === 'hip') p.hip(x0, z0, x1, z1, top, roof);
   else if (shape === 'low') p.shape('hip', { x0, z0, x1, z1, y: top, id: roof, rise: 2.7 }, () => { p.box(x0 - 1, top, z0 - 1, x1 + 1, top, z1 + 1, roof); p.box(x0 + 1, top + 1, z0 + 1, x1 - 1, top + 1, z1 - 1, roof); if (x1 - x0 > 5) p.box(x0 + 3, top + 2, z0 + 3, x1 - 3, top + 2, z1 - 3, roof); });
   else if (shape === 'tiers') { // sweeping eaves, then a smaller roof riding above them
@@ -206,10 +208,10 @@ const cache = new Map();
 export function blueprint(role, age, seed, rot, land = 'temperate') {
   const k = `${role}|${age}|${seed}|${rot}|${land}`; if (cache.has(k)) return cache.get(k);
   const R = ROLES[role], p = new Plan(R.w, R.d), r = new Rng(seed * 977 + age * 31 + role.length), S = styleOf(STYLE[age], age, land);
-  if (role === 'home') homes(p, age, S, r, land); else if (role === 'wonder') wonders[age](p, r); else works[role](p, age, S, r);
-  if (land !== 'dry' && (role === 'home' || role === 'learn' || role === 'store')) garden(p, r, R.w, R.d, S, age);
+  if (land === 'lanka' && lanka(role, p, age, S, r, body, (a) => works[role](p, a, S, r))) { /* built the island's way */ } else if (role === 'home') homes(p, age, S, r, land); else if (role === 'wonder') wonders[age](p, r); else works[role](p, age, S, r);
+  if (land !== 'dry' && (role === 'home' || (role === 'learn' && land !== 'lanka') || role === 'store')) garden(p, r, R.w, R.d, S, age);
   // where people can be inside it, if there is an inside (drawn by render/rooms.js)
-  if (role === 'home') { if (age === 0 ? land !== 'dry' && land !== 'tropical' : land === 'savanna' && age < 5) p.room = { round: [4.5, 4.5, 2.35], y0: 0, fh: 4, floors: 1 }; else if (land === 'tropical' && age && age < 6) p.room = { x0: 1, z0: 1, x1: 7, z1: 6, y0: 3, fh: 4, floors: 1, door: 4 }; else if (p.room && age >= 3 && age <= 5 && (land === 'temperate' || land === 'cold')) p.room.flue = true; } else if (role === 'guard') p.room = { x0: 1, z0: 1, x1: 5, z1: 5, y0: 0, fh: 5, floors: Math.max(1, Math.floor([0, 0, 11, 13, 16, 12, 12, 14, 22][age] / 5)), door: 3 };
+  if (role === 'home' && land !== 'lanka') { if (age === 0 ? land !== 'dry' && land !== 'tropical' : land === 'savanna' && age < 5) p.room = { round: [4.5, 4.5, 2.35], y0: 0, fh: 4, floors: 1 }; else if (land === 'tropical' && age && age < 6) p.room = { x0: 1, z0: 1, x1: 7, z1: 6, y0: 3, fh: 4, floors: 1, door: 4 }; else if (p.room && age >= 3 && age <= 5 && (land === 'temperate' || land === 'cold')) p.room.flue = true; } else if (role === 'guard') p.room = { x0: 1, z0: 1, x1: 5, z1: 5, y0: 0, fh: 5, floors: Math.max(1, Math.floor([0, 0, 11, 13, 16, 12, 12, 14, 22][age] / 5)), door: 3 };
   const w = R.w, d = R.d, turn = (x, z) => (rot === 0 ? [x, z] : rot === 1 ? [z, w - 1 - x] : rot === 2 ? [w - 1 - x, d - 1 - z] : [d - 1 - z, x]);
   const t3 = ([x, y, z]) => { const [a, b] = turn(x, z); return [a, y, b]; };
   const blocks = [], parts = p.parts.map((q) => ({ ...q, cells: [] }));

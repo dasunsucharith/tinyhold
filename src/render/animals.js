@@ -43,7 +43,7 @@ export const ANIMALS = {
   gorilla: S('Gorilla', ['jungle'], 0x33343c, 0.72, 1.1, 1, 0.95, { th: 0.34, nl: 0.15, np: 0.7, hd: [0.56, 0.62, 0.5], sn: [0.34, 0.24, 0.12, 0x5a5a62], pat: 'back', c2: 0x9a9ca4, herd: [2, 4], sp: 1 }),
   monkey: S('Monkey', ['jungle'], 0x8a5a38, 0.36, 0.6, 0.36, 0.4, { face: 0xe8c09a, hd: [0.36, 0.36, 0.3], ear: [0.12, 0.14, 0.22], tail: [0.08, 0.9, 0.08, -0.5], herd: [3, 6], sp: 2.4 }),
   capybara: S('Capybara', ['jungle', 'water-edge'], 0x9a6a42, 0.28, 1.15, 0.62, 0.62, { nl: 0.05, np: 1.1, hd: [0.42, 0.46, 0.58], ear: [0.1, 0.08, 0.14], herd: [3, 6], sp: 0.7 }),
-  peacock: S('Peacock', ['jungle', 'cherry'], 0x1f66b8, 0.4, 0.7, 0.36, 0.4, { two: 1, lc: 0x8a7a60, th: 0.07, nl: 0.55, np: 0.1, nw: 0.17, hd: [0.2, 0.22, 0.24], sn: [0.07, 0.07, 0.14, 0xd8c8a0], crest: 0x2fae8a, fan: 1, sp: 0.9 }),
+  peacock: S('Peacock', ['jungle', 'cherry', 'ceylon', 'paddy'], 0x1f66b8, 0.4, 0.7, 0.36, 0.4, { two: 1, lc: 0x8a7a60, th: 0.07, nl: 0.55, np: 0.1, nw: 0.17, hd: [0.2, 0.22, 0.24], sn: [0.07, 0.07, 0.14, 0xd8c8a0], crest: 0x2fae8a, fan: 1, sp: 0.9 }),
   // grassland giants
   elephant: S('Elephant', ['savanna', 'jungle'], 0x8f949c, 1.45, 2.7, 1.7, 1.75, { th: 0.52, nl: 0.1, np: 1, hd: [1.05, 1.1, 0.95], trunk: 1, bigear: 1, tusk: 0.6, tail: [0.09, 0.9, 0.09, 0.15], herd: [2, 5], sp: 1.1 }),
   giraffe: S('Giraffe', ['savanna'], 0xf0c468, 2, 1.7, 0.8, 0.95, { th: 0.2, nl: 2.7, np: 0.22, nw: 0.36, hd: [0.38, 0.4, 0.75], ear: [0.2, 0.1, 0.2], horn: 'knob', hornc: 0x5a3a26, pat: 'spots', c2: 0xa8602c, tail: [0.08, 0.9, 0.08, 0.1], herd: [2, 4], sp: 1.6 }),
@@ -52,6 +52,14 @@ export const ANIMALS = {
   rhino: S('Rhino', ['savanna'], 0x9a958e, 0.7, 2.1, 1.15, 1.15, { th: 0.36, nl: 0.1, np: 1.3, hd: [0.6, 0.62, 0.95], ear: [0.14, 0.2, 0.2], horn: 'nose', herd: [1, 3], sp: 1.1 }),
   gazelle: S('Gazelle', ['savanna', 'desert'], 0xd9a05c, 0.9, 1.05, 0.44, 0.5, { th: 0.1, nl: 0.6, np: 0.4, hd: [0.26, 0.28, 0.44], ear: [0.16, 0.09, 0.15], horn: 'back', hornc: INK, tail: [0.12, 0.24, 0.08, 0.2, WHITE], herd: [4, 8], sp: 3.6 }),
   ostrich: S('Ostrich', ['savanna'], 0x2c2c32, 1.15, 0.95, 0.72, 0.7, { two: 1, lc: 0xd8a898, th: 0.13, nl: 1.15, np: 0.12, nw: 0.15, neckc: 0xd8a898, face: 0xd8a898, hd: [0.24, 0.22, 0.28], sn: [0.14, 0.08, 0.2, 0xc09070], tail: [0.5, 0.44, 0.2, 0.7, WHITE], herd: [2, 4], sp: 3.4 }),
+  // the island of Sri Lanka
+  isleelephant: S('Sri Lankan elephant', ['ceylon', 'paddy'], 0x6f6a6c, 1.35, 2.6, 1.68, 1.72, { th: 0.5, nl: 0.1, np: 1, hd: [1.0, 1.12, 0.92], trunk: 1, bigear: 0.62, tail: [0.09, 0.95, 0.09, 0.15], herd: [2, 5], sp: 1 }),
+  buffalo: S('Water buffalo', ['paddy', 'village-isle'], 0x3c3a40, 0.66, 1.85, 1.0, 0.98, { hd: [0.5, 0.5, 0.66], sn: [0.42, 0.26, 0.18, 0x57525a], ear: [0.26, 0.12, 0.3], horn: 'back', hornc: 0x6a6460, tail: [0.08, 0.8, 0.08, 0.15], herd: [2, 4], sp: 0.9 }),
+  isleleopard: S('Leopard', ['ceylon', 'tea'], 0xd9a24c, 0.56, 1.5, 0.5, 0.56, { pat: 'spots', c2: 0x33241c, hd: [0.44, 0.42, 0.4], sn: [0.24, 0.18, 0.18, CREAM], ear: [0.12, 0.12, 0.16], tail: [0.1, 1.05, 0.1, 0.7], herd: [1, 1], sp: 2.2 }),
+  slothbear: S('Sloth bear', ['ceylon'], 0x25211f, 0.5, 1.35, 0.9, 0.86, { nl: 0.16, np: 1, hd: [0.52, 0.5, 0.46], sn: [0.26, 0.2, 0.3, 0xcbb89a], ear: [0.18, 0.18, 0.22], herd: [1, 2], sp: 1.1 }),
+  macaque: S('Toque macaque', ['ceylon', 'tea', 'village-isle'], 0xb07a44, 0.32, 0.52, 0.32, 0.36, { face: 0xe0a890, hd: [0.32, 0.32, 0.28], ear: [0.11, 0.13, 0.2], tail: [0.07, 0.8, 0.07, -0.5], herd: [3, 7], sp: 2.4 }),
+  chital: S('Spotted deer', ['ceylon', 'tea', 'coast'], 0xb87238, 0.85, 1.2, 0.52, 0.58, { nl: 0.62, np: 0.45, hd: [0.28, 0.3, 0.48], ear: [0.18, 0.1, 0.18], horn: 'antler', hornc: 0x7a5334, tail: [0.16, 0.26, 0.1, 0.2, WHITE], pat: 'dots', c2: 0xfaf0dc, herd: [3, 7], sp: 3 }),
+  junglefowl: S('Jungle fowl', ['ceylon', 'tea', 'village-isle'], 0xc85a24, 0.26, 0.56, 0.38, 0.4, { two: 1, lc: 0xe0b060, nl: 0.24, np: 0.2, neckc: 0xf0a83c, hd: [0.22, 0.24, 0.24], sn: [0.09, 0.07, 0.13, 0xd8c8a0], crest: 0xe5383d, tail: [0.14, 0.5, 0.14, -0.6, 0x23305a], herd: [1, 3], sp: 1.6 }),
   // dry country
   camel: S('Camel', ['desert'], 0xd2a262, 1.25, 1.6, 0.76, 0.8, { nl: 1, np: 0.7, hd: [0.36, 0.38, 0.62], ear: [0.1, 0.14, 0.13], hump: 2, tail: [0.08, 0.6, 0.08, 0.15], herd: [2, 5], sp: 1.3 }),
   fennec: S('Fennec fox', ['desert'], 0xf0d09a, 0.24, 0.6, 0.28, 0.28, { hd: [0.3, 0.28, 0.26], sn: [0.12, 0.1, 0.16, WHITE], ear: [0.17, 0.42, 0.15], tail: [0.18, 0.5, 0.18, 1], tip: INK, herd: [2, 3], sp: 2.4 }),
@@ -72,8 +80,11 @@ export const ANIMALS = {
   flamingo: S('Flamingo', ['water-edge-warm'], 0xff8fa8, 1.1, 0.7, 0.4, 0.42, { two: 1, lc: 0xe0708a, th: 0.07, nl: 0.95, np: 0.12, nw: 0.12, hd: [0.2, 0.22, 0.24], sn: [0.1, 0.1, 0.22, INK], herd: [4, 9], sp: 0.7 }),
   frog: S('Frog', ['water-edge'], 0x5fae3c, 0.08, 0.36, 0.34, 0.2, { nl: 0, np: 0, hd: [0.32, 0.16, 0.2], ear: [0.09, 0.1, 0.1], move: 'hop', herd: [1, 3], sp: 2.2 }),
 };
-for (const s of Object.values(ANIMALS)) { s.hoof = /^(Cow|Pig|Sheep|Goat|Horse|Alpaca|Deer|Wild boar|Moose|Giraffe|Zebra|Rhino|Gazelle|Camel|Bison|Reindeer)$/.test(s.name); s.long = s.hoof && s.name !== 'Pig' || /^(Kangaroo|Capybara|Armadillo)$/.test(s.name); }
-export const LANDS = { plains: 'Plains', meadow: 'Wildflower meadow', forest: 'Forest', cherry: 'Cherry grove', lavender: 'Lavender hills', maple: 'Maple woods', bamboo: 'Bamboo grove', jungle: 'Rainforest', savanna: 'Savanna', desert: 'Desert', badlands: 'Painted canyons', snow: 'Snowfields', falls: 'Waterfall' };
+for (const s of Object.values(ANIMALS)) { s.hoof = /^(Cow|Pig|Sheep|Goat|Horse|Alpaca|Deer|Wild boar|Moose|Giraffe|Zebra|Rhino|Gazelle|Camel|Bison|Reindeer|Water buffalo|Spotted deer)$/.test(s.name); s.long = s.hoof && s.name !== 'Pig' || /^(Kangaroo|Capybara|Armadillo)$/.test(s.name); }
+export const LANDS = { plains: 'Plains', meadow: 'Wildflower meadow', forest: 'Forest', cherry: 'Cherry grove', lavender: 'Lavender hills', maple: 'Maple woods', bamboo: 'Bamboo grove', jungle: 'Rainforest', savanna: 'Savanna', desert: 'Desert', badlands: 'Painted canyons', snow: 'Snowfields', falls: 'Waterfall', coast: 'Palm coast', paddy: 'Rice terraces', tea: 'Tea hills' };
+// Places and animals only Sri Lanka has are only counted there.
+const ISLE = new Set(['coast', 'paddy', 'tea', 'isleelephant', 'buffalo', 'isleleopard', 'slothbear', 'macaque', 'chital', 'junglefowl']);
+export const here = (T, home) => (home === 'lanka' ? T : Object.fromEntries(Object.entries(T).filter(([k]) => !ISLE.has(k))));
 const byLand = {}; for (const [k, a] of Object.entries(ANIMALS)) for (const w of a.where) (byLand[w] ??= []).push(k);
 const pick = (a) => a[(Math.random() * a.length) | 0];
 
@@ -87,8 +98,9 @@ export class Wildlife {
     let where = W.biome(x, z); const wet = W.isWater(x, z), g = W.groundAt(x, z);
     if (wet) { if (U.uSnow.value > 0.45 || where === 'snow') return; where = 'water'; } else {
       if (W.occAt(x, z) || g > 66) return; for (const v of G.villages) if (Math.hypot(v.x - x, v.z - z) < 30) where = 'village';
-      if (where !== 'village' && where !== 'snow' && Math.random() < 0.6 && (W.isWater(x + 3, z) || W.isWater(x - 3, z) || W.isWater(x, z + 3) || W.isWater(x, z - 3))) where = ['jungle', 'savanna', 'desert'].includes(where) && Math.random() < 0.6 ? 'water-edge-warm' : 'water-edge';
+      if (where !== 'village' && where !== 'snow' && Math.random() < 0.6 && (W.isWater(x + 3, z) || W.isWater(x - 3, z) || W.isWater(x, z + 3) || W.isWater(x, z - 3))) where = ['jungle', 'savanna', 'desert', 'coast', 'paddy'].includes(where) && Math.random() < 0.6 ? 'water-edge-warm' : 'water-edge';
     }
+    if (W.home === 'lanka' && Math.hypot(x, z) < 330) { if (where === 'jungle') where = 'ceylon'; else if (where === 'village' && Math.random() < 0.45) where = 'village-isle'; }
     const o = byLand[where]; if (!o) return; const k = pick(o), s = ANIMALS[k]; if (this.a.chilly && where !== 'snow' && SLEEPERS.test(k)) return; const n = s.herd[0] + ((Math.random() * (s.herd[1] - s.herd[0] + 1)) | 0), herd = { x: x + 0.5, z: z + 0.5, dir: Math.random() * 6.283 }; if (this.list.filter((c) => c.k === k).length > 12) return;
     for (let i = 0; i < n; i++) for (let t = 0; t < 5; t++) {
       const X = x + Math.round((Math.random() - 0.5) * (3 + s.l * 3)), Z = z + Math.round((Math.random() - 0.5) * (3 + s.l * 3)); if (W.occAt(X, Z) || W.isWater(X, Z) !== wet || (!wet && Math.abs(W.groundAt(X, Z) - g) > 2)) continue;
@@ -161,7 +173,7 @@ export class Wildlife {
     const ex = hx[0] / 2 * (long ? 0.86 : s.two ? 0.8 : 0.74), ey = hy + hx[1] * 0.17, ez = long ? hz + hx[2] * 0.02 : hz + hx[2] * (s.two ? 0.2 : 0.29), es = clamp(hx[1] * 0.17, 0.045, 0.12), eye = this.a.r, near = this.a.dist < 45;
     if (s.mask) for (const e of [-1, 1]) eye.put(HD, e * ex * 0.86, ey - es * 0.3, ez - es * 0.1, ex * 0.72, es * 2.6, es * 2, INKC); if (!sleep) for (const e of [-1, 1]) { const X = e * (ex + (s.mask ? 0.03 : 0)); eye.put(HD, X, ey, ez + (s.mask ? es * 0.5 : 0), es * 0.85, es * 1.12, es * 1.12, s.face && s.face.r < 0.03 ? WHITEC : INKC); if (near) eye.put(HD, X + e * es * 0.3, ey + es * 0.26, ez + es * 0.34, es * 0.34, es * 0.34, es * 0.34, WHITEC, 1.6); }
     if (s.ear) { const [ew, eh, gap] = s.ear, side = ew > eh * 1.2, twitch = Math.sin(t * 0.9 + c.ph * 5) > 0.93 ? Math.sin(t * 22) * 0.18 : 0; for (const e of [-1, 1]) { joint(J5, HD, e * Math.min(gap, hx[0] * (side ? 0.42 : 0.34)), hy + hx[1] * (side ? 0.3 : 0.38), hz - hx[2] * 0.22, -0.12, e * 0.3, e * (side ? -1.25 : -0.22) + twitch); kt.put('aear', J5, s.earc.equals(s.col) ? col : s.earc, 1, (side ? eh * 1.25 : ew * 1.3), (side ? ew * 1.35 : eh * 1.25), Math.max(0.07, Math.min(ew, eh) * 0.55)); } }
-    if (s.bigear) for (const e of [-1, 1]) { joint(J5, HD, e * hx[0] * 0.44, hy + 0.08, hz - 0.26, 0, -e * (0.55 + Math.sin(t * 1.4 + c.ph) * 0.28), 0); kt.put('abigear', J5, col, 0.94, 1.05, 1.4, 0.13, e * 0.48, -0.05, 0); }
+    if (s.bigear) for (const e of [-1, 1]) { joint(J5, HD, e * hx[0] * 0.44, hy + 0.08, hz - 0.26, 0, -e * (0.55 + Math.sin(t * 1.4 + c.ph) * 0.28), 0); kt.put('abigear', J5, col, 0.94, 1.05 * s.bigear, 1.4 * s.bigear, 0.13, e * 0.48 * s.bigear, -0.05, 0); }
     if (s.crest !== undefined) kt.put('amane', HD, s.cc ??= K(s.crest), 1, 0.08, 0.2, hx[2] * 0.62, 0, hy + hx[1] * 0.4, hz + 0.02); if (s.beard) kt.put('atuft', HD, col, 0.75, 0.16, 0.34, 0.16, 0, hy - hx[1] * 0.95, front - 0.16); if (s.tusk) for (const e of [-1, 1]) kt.put('atusk', HD, s.hornc, 1.1, s.tusk * 1.3 + 0.1, s.tusk * 1.3 + 0.1, s.tusk * 1.3 + 0.1, e * hx[0] * 0.3, hy - hx[1] * 0.3, front - 0.1);
     if (s.trunk) { const sway = Math.sin(t * 0.8 + c.ph) * 0.2 - 0.12, curl = Math.sin(t * 0.5 + c.ph * 2) * 0.25; joint(J5, HD, 0, hy - hx[1] * 0.06, front - 0.14, sway); kt.put('atrunk', J5, col, 1, 0.5, 0.85, 0.5); joint(J1, J5, 0, -0.84, 0, -0.2 + curl * 0.6); kt.put('atrunk', J1, col, 0.98, 0.35, 0.7, 0.35); joint(J2, J1, 0, -0.69, 0, -0.45 + curl); kt.put('atrunk', J2, col, 0.96, 0.245, 0.5, 0.245); }
     if (s.horn && c.size > 0.7) { const q = s.hornc, top = hy + hx[1] / 2; if (s.horn === 'nose') { kt.put('arhino', HD, q, 1, 0.7, 0.7, 0.7, 0, top - hx[1] * 0.38, front - 0.1); kt.put('arhino', HD, q, 0.95, 0.38, 0.38, 0.38, 0, top - hx[1] * 0.2, front - 0.42); } else for (const e of [-1, 1]) {

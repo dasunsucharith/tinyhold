@@ -1,5 +1,6 @@
 // Living as one of your people: the player moves them, and they do what lies in front of them.
 import { B } from '../world/blocks.js';
+import { labelOf } from './nations.js';
 import { WL, BLOCKED } from '../world/world.js';
 import { ROLES } from './ages.js';
 import { lay } from './command.js';
@@ -51,7 +52,7 @@ export function near(v, p) {
   for (const f of G.fires) if ((f.v === v.id || f.v < 0) && !kid) { const b = f.b && v.building(f.b), e = b ? edge(b) : [f.x + 0.5, f.z + 0.5]; see(...e, 6, 'Throw water on the fire', { k: 'douse', t: 1.2, act: 'pour', fire: f, face: [f.x, f.z], loop: 1 }, -9); }
   for (const q of v.people) { if (q === p || q.hidden || q.in || q.band) continue; see(q.x, q.z, 2.8, `Talk to ${q.name}`, { k: 'idle', t: 3.5, act: 'talk', face: [q.x - 0.5, q.z - 0.5] }, 0.6, () => { if (q.task?.talk) q.task.talk.over = true; q.path = null; q.task = { k: 'idle', t: 3.5, act: 'talk', face: [px - 0.5, pz - 0.5] }; q.wait = 3.5; p.thought = `Good to see you, ${q.name}`; q.thought = q.carry ? `This ${q.carry.k} is heavy` : v.food < v.pop * 2 ? 'We need more food' : !q.home ? 'I still have no home' : v.buildings.some((b) => !b.done) ? 'We could use more builders' : `Hello, ${p.name}. A good day`; }, q); }
   for (const b of v.buildings) {
-    if (px < b.x - 6 || pz < b.z - 6 || px > b.x + b.w + 6 || pz > b.z + b.d + 6 || b.fire) continue; const name = ROLES[b.role].label[b.age].toLowerCase(), e = edge(b);
+    if (px < b.x - 6 || pz < b.z - 6 || px > b.x + b.w + 6 || pz > b.z + b.d + 6 || b.fire) continue; const name = labelOf(b.role, b.age, v.land).toLowerCase(), e = edge(b);
     if (!b.done) { if (!kid) see(...e, 3, b.raze ? `Help pull down the ${name}` : `Help build the ${name}`, { k: 'build', t: 600, act: 'hammer', b: b.id, face: [b.x + (b.w >> 1), b.z + (b.d >> 1)] }); continue; }
     if (b.role === 'farm') { if (full) continue; let c = null, cd = 3.2; for (const q of v.plansOf(b).crops ?? []) { const d = Math.hypot(b.x + q[0] + 0.5 - px, b.z + q[2] + 0.5 - pz); if (d < cd) { cd = d; c = q; } } if (c && (b.grow >= 1 || G.growth(v, b) > 0.02)) see(b.x + c[0] + 0.5, b.z + c[2] + 0.5, 3.4, b.grow >= 1 ? 'Bring in the harvest' : 'Tend the rows', { k: 'tend', t: 3, act: b.grow >= 1 ? 'reap' : b.grow < 0.12 ? 'sow' : 'hoe', b: b.id, face: [b.x + c[0], b.z + c[2]], loop: 1 }); continue; }
     const P = v.plansOf(b); if (P.room) { const d = P.door, x = b.x + d[0] + 0.5, z = b.z + d[1] + 0.5; see(x, z, 3, b.role === 'learn' ? `Study in the ${name}` : `Go into the ${name}`, { k: b.role === 'learn' ? 'learn' : 'idle', t: b.role === 'learn' ? 11 : 600, n: 1.9, act: 'think', in: b.id, loop: 1 }); }

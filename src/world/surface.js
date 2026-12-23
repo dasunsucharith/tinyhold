@@ -2,7 +2,7 @@
 // smoothly over them. Everything that stands on the ground asks here how high it is.
 import { B, OPAQUE, isLeaf, isLog } from './blocks.js';
 export const NAT = new Uint8Array(256);
-for (const k of ['GRASS', 'GRASS2', 'GRASSDRY', 'SNOWGRASS', 'DIRT', 'STONE', 'DEEP', 'SAND', 'GRAVEL', 'MOSS', 'ORE', 'SNOW', 'CHAR', 'REDSAND', 'REDROCK', 'REDROCK2', 'REDROCK3', 'PATH', 'ROADCOB', 'PAVE', 'ASPHALT', 'ROADGLOW', 'SOIL']) NAT[B[k]] = 1;
+for (const k of ['GRASS', 'GRASS2', 'GRASSDRY', 'SNOWGRASS', 'DIRT', 'STONE', 'DEEP', 'SAND', 'GRAVEL', 'MOSS', 'ORE', 'SNOW', 'CHAR', 'REDSAND', 'REDROCK', 'REDROCK2', 'REDROCK3', 'PATH', 'ROADCOB', 'PAVE', 'ASPHALT', 'ROADGLOW', 'SOIL', 'HONEY', 'HONEY2']) NAT[B[k]] = 1;
 // What a column is to the land around it: 0 soft earth, 1 level under something built, 2 the foot of a waterfall (its cliff stays sheer), 3 a bridge.
 export function columnKind(get, g) {
   const top = get(g), above = get(g + 1); if (get(g - 1) === B.WATER || get(g - 2) === B.WATER) return 3;

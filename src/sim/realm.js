@@ -1,5 +1,6 @@
 // The wider world: what villages think of each other, who walks between them, and what happens when talking stops.
 import { ranged, trail } from './embody.js';
+import { NATIONS } from './nations.js';
 import { clamp } from '../core/noise.js';
 import { WL } from '../world/world.js';
 import { B } from '../world/blocks.js';
@@ -134,7 +135,7 @@ export class Realm {
     const p = edge(a, 1), q = edge(b, -1).slice().reverse(), [x0, z0] = p.at(-1), [x1, z1] = q[0], n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 6)); out.push(...p); for (let i = 1; i < n; i++) { const t = i / n, s = Math.sin(t * Math.PI) * Math.sin(t * 9 + a.id) * 7; out.push([Math.round(x0 + (x1 - x0) * t - uz * s), Math.round(z0 + (z1 - z0) * t + ux * s)]); } out.push(...q); return stop ? out : out;
   }
   send(kind, a, b, o = {}) {
-    if (o.pair) { b = o.pair[0] === a ? o.pair[1] : o.pair[0]; delete o.pair; } if (this.bands.length > (a.id && b?.id ? 11 : 16)) return null; const age = a.age, n = kind === 'envoy' ? 3 : 3 + (age < 6 ? 1 : 0), R = this.rng, men = Array.from({ length: n }, (_, i) => ({ id: 9000 + Math.floor(R.next() * 900) * 6 + i, sex: R.next() < 0.5 ? 'f' : 'm', skin: R.int(0, 5), hair: R.int(0, 6), tint: R.int(0, 7), phase: R.next() * 6, lead: kind === 'envoy' && i === 0 }));
+    if (o.pair) { b = o.pair[0] === a ? o.pair[1] : o.pair[0]; delete o.pair; } if (this.bands.length > (a.id && b?.id ? 11 : 16)) return null; const age = a.age, n = kind === 'envoy' ? 3 : 3 + (age < 6 ? 1 : 0), R = this.rng, men = Array.from({ length: n }, (_, i) => ({ id: 9000 + Math.floor(R.next() * 900) * 6 + i, sex: R.next() < 0.5 ? 'f' : 'm', skin: NATIONS[a.nation] ? R.pick(NATIONS[a.nation].skin) : R.int(0, 5), hair: NATIONS[a.nation] ? R.pick(NATIONS[a.nation].hair) : R.int(0, 6), tint: R.int(0, 7), phase: R.next() * 6, lead: kind === 'envoy' && i === 0 }));
     const q = { id: this.next++, kind, from: a.id, to: b.id, men, n, path: null, pi: 0, trail: [], state: 'out', t: 0, age, load: null, ...o }; q.path = trip(this.game, q, this.way(a, b), a, b, true); [q.x, q.z] = q.path[0].map((n) => n + 0.5); if (kind === 'caravan') { const k = 14 + age * 12; const spare = ['food', 'wood', 'stone'].sort((p, s) => a[s] / (b[s] + 20) - a[p] / (b[p] + 20))[0]; const m = Math.min(k, Math.max(0, (a[spare] - 60) * 0.15)); a[spare] -= m; q.load = { k: spare, n: m }; } this.bands.push(q); return q;
   }
   muster(a, b, field, all) {

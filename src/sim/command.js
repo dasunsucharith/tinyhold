@@ -1,6 +1,7 @@
 // Leading the first village yourself: where to build, what to study, who does what, and armies that go where they are told.
 // It only adds choices. While nobody commands (`v.led` is off) the council decides everything, as it always has.
 import { flies, strike as bombers, STRIKECOST } from './sorties.js';
+import { labelOf } from './nations.js';
 import { BLOCKED } from '../world/world.js';
 import { AGES, ROLES, TECH } from './ages.js';
 import { ARMS } from './history.js';
@@ -14,7 +15,7 @@ const REACH = 95, ARMIES = 3;
 // Everything this age can build, and why something cannot be built yet.
 export function menu(v) {
   const o = []; for (const [role, R] of Object.entries(ROLES)) {
-    if (v.age < R.min) continue; const cost = v.costOf(role), have = v.count(role), label = R.label[v.age]; let why = '';
+    if (v.age < R.min) continue; const cost = v.costOf(role), have = v.count(role), label = labelOf(role, v.age, v.land); let why = '';
     if (R.tech && !v.has(R.tech)) why = `Study ${TECH[R.tech].name.toLowerCase()} first`;
     else if (role === 'wonder' && v.buildings.some((b) => b.wage === v.age)) why = 'You already have this one';
     else if (role === 'wonder' && v.openTechs().length > 1) why = 'Study almost everything in this age first';
@@ -54,7 +55,7 @@ export function share(v, n) { const want = {}; let left = n; for (const k of ['f
 export function orderAt(v, x, z) {
   const W = v.w; if (Math.hypot(x - v.x, z - v.z) > 120) return { why: 'Too far to walk. An army can go further.' };
   const b = v.buildings.find((o) => x >= o.x && z >= o.z && x < o.x + o.w && z < o.z + o.d);
-  if (b) { const name = ROLES[b.role].label[b.age].toLowerCase(); if (!b.done) return { k: 'site', job: 'build', b: b.id, say: b.raze ? `Pulling down the ${name}` : `Building the ${name}` }; if (b.role === 'farm') return { k: 'job', job: 'food', b: b.id, say: `Working the ${name}` }; if (b.role === 'learn') return { k: 'job', job: 'learn', say: `Studying at the ${name}` }; if (b.role === 'guard') return { k: 'job', job: 'guard', say: 'Keeping watch' }; }
+  if (b) { const name = labelOf(b.role, b.age, v.land).toLowerCase(); if (!b.done) return { k: 'site', job: 'build', b: b.id, say: b.raze ? `Pulling down the ${name}` : `Building the ${name}` }; if (b.role === 'farm') return { k: 'job', job: 'food', b: b.id, say: `Working the ${name}` }; if (b.role === 'learn') return { k: 'job', job: 'learn', say: `Studying at the ${name}` }; if (b.role === 'guard') return { k: 'job', job: 'guard', say: 'Keeping watch' }; }
   const P = v.pit; if (P && Math.hypot(P.x - x, P.z - z) < 8.5) return { k: 'job', job: 'stone', say: 'Digging stone' };
   if (W.isWater(x, z)) { let at = null, bd = 99; for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) { const d = Math.hypot(i, j); if (d < bd && !W.isWater(x + i, z + j) && !W.occAt(x + i, z + j)) { bd = d; at = [x + i, z + j]; } } return at ? { k: 'fish', job: 'food', x: at[0], z: at[1], w: [x, z], say: 'Fishing here' } : { why: 'They cannot stand on water' }; }
   for (const t of W.treesNear(x, z, 3)) if (t.alive && !t.sapling) return { k: 'wood', job: 'wood', x, z, say: 'Cutting trees here' };

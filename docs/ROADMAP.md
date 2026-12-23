@@ -2,7 +2,7 @@
 
 ## Stages to 1.0
 
-Each stage ends with a version that can be downloaded and played from the Releases page. Order and content can change along the way.
+Each stage ends with a version that can be downloaded and played from the Releases page. Order and content can change along the way. Every version also takes at least one small detail or 3D model and makes it look better, in Blender first where that suits it.
 
 **Stage 1: Play and lead (0.17), done**
 
@@ -20,14 +20,38 @@ Each stage ends with a version that can be downloaded and played from the Releas
 - Original music in place of, or next to, the composed music.
 - Fuller sounds for people, work, animals and weather.
 
-**Stage 5: Ready for everyone (0.22 to 0.29)**
+**Stage 5: Choose your nation (0.22), done**
+- Pick a nation before a new game. It decides the flag, clothes, homes, places of worship, monuments and the land you start in. Other towns in the world get nations of their own.
+- Real flags, drawn as pictures instead of one plain colour, on flagpoles, in the hands of soldiers and on the map.
+- **Sri Lanka** first, in full:
+  - Flag: the golden lion with its sword on maroon, a bo leaf in each corner, and the green and orange stripes.
+  - Land: palm coast, rice terraces, tea hills, jungle, and great rocks standing out of the plain.
+  - Homes: wattle and daub with a thatched roof and a front verandah, then clay tiled roofs in two slopes and manor houses round an open courtyard.
+  - Worship: white stupas, round relic houses with rings of stone pillars, moonstones and guard stones at the steps, bo trees with a wall round them, and temples raised on stone pillars.
+  - Monuments: a great stupa, a palace on a rock, a temple beside a lake.
+  - Clothes: cloth and jacket, sarong, and the Kandyan sari and court dress. The Present Day and the Future may mix in modern clothes.
+  - Animals and music of the island: elephants, peacocks, and hand drums.
+- Then more nations, one at a time, with the same care. Old saves keep the look they have.
+
+**Stage 6: A new interface (0.23)**
+- One look that belongs to the world: carved wood, stone, paper and cloth, drawn for the game, changing gently with the age and the nation.
+- The world stays in view. A slim bar on top for people, food, wood, stone and time; one toolbar at the bottom; everything else opens only when it is needed.
+- Pictures before words: an icon for every building, job, resource and tool, with a small turning model of a building before it is placed.
+- Click a person, building, animal or town and its actions appear beside it, instead of in a far corner.
+- Buttons that feel good: they press, move and sound like the material they are made of, and always show what they cost and why they cannot be used.
+- Clearer play: a ghost of the building with good and bad ground marked, lines for orders, and alerts that take you to the place.
+- New title screen, nation picker, journal, world map, research tree, people list and settings in the same style.
+- First steps taught by doing, one small thing at a time.
+- Fits every window size down to a small laptop or handheld, with larger text and controller play planned in from the start.
+
+**Stage 7: Ready for everyone (0.24 to 0.29)**
 - Several save slots.
 - Speed measured on weaker computers, with settings that suit them.
-- Larger text, other key bindings, controller support.
+- Other key bindings, and controller support finished and tried.
 - Long full runs from the Stone Age to the Future without trouble, and fixes from people who try it.
 - Game icon, final name checked, signed installer.
 
-**Stage 6: Release (1.0)**
+**Stage 8: Release (1.0)**
 - The finished game on the Releases page, then on the website and on Steam.
 
 ## Ideas from looking around
@@ -38,6 +62,14 @@ Found while researching how other games and web engines do things. Each goes int
 - **Physics:** cloth that really hangs and flaps, for flags, washing lines and sails.
 - **Play:** more small surprises. Players of calm building games love detail that appears by itself around what they place, and creatures that answer when they are touched.
 - **Speed:** thin out far grass evenly, and work out sway only where it can be seen.
+
+## New in 0.22.0
+
+- Seven nations to choose from: Sri Lanka, England, Norway, Egypt, Kenya, Brazil and Japan, each with a picture flag that waves on the flagpole and is carried by its soldiers. Other towns in a new world have nations of their own.
+- Sri Lanka in full: palm coast, lagoons, rice terraces, tea hills and great rocks; its own homes, temples, halls, fields and nine great works; clothes that change through the centuries; elephants, buffalo, leopards, peacocks and more; and hand drums in the music. The clothes of the earliest ages are partly a reconstruction.
+- The nation picker is a first look at the new interface.
+- Models improved this time: the flagpole and the coconut palm, both made in Blender. Backpack straps and shirt hems no longer sink into people.
+- The other six nations use the homes and clothes of the matching homeland for now. They can get the same care as Sri Lanka, one at a time.
 
 ## New in 0.21.0
 

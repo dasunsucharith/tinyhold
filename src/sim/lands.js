@@ -2,11 +2,11 @@
 import { B } from '../world/blocks.js';
 export const HOMES = { // climate at the founding fire: warmth, wetness
   temperate: { name: 'River meadows', c: [0.5, 0.52] }, cold: { name: 'Snowy pines', c: [0.12, 0.5] }, dry: { name: 'Desert oasis', c: [0.86, 0.22] },
-  savanna: { name: 'Golden savanna', c: [0.82, 0.5] }, tropical: { name: 'Rainforest', c: [0.86, 0.82] }, east: { name: 'Bamboo hills', c: [0.6, 0.86] },
+  savanna: { name: 'Golden savanna', c: [0.82, 0.5] }, tropical: { name: 'Rainforest', c: [0.86, 0.82] }, east: { name: 'Bamboo hills', c: [0.6, 0.86] }, lanka: { name: 'Palm coast and tea hills', c: [0.86, 0.78] },
 };
 const OF = { snow: 'cold', maple: 'cold', desert: 'dry', badlands: 'dry', savanna: 'savanna', jungle: 'tropical', bamboo: 'east', cherry: 'east' };
 export const landOf = (biome) => OF[biome] ?? 'temperate';
-export const TURF = { temperate: B.GRASS, cold: B.SNOWGRASS, dry: B.SAND, savanna: B.GRASSDRY, tropical: B.GRASS2, east: B.GRASS2 };
+export const TURF = { temperate: B.GRASS, cold: B.SNOWGRASS, dry: B.SAND, savanna: B.GRASSDRY, tropical: B.GRASS2, east: B.GRASS2, lanka: B.GRASS2 };
 // Building style by land for the Bronze Age to the Electric Age. After that the whole world trades the same glass and steel.
 const LOOK = {
   cold: (a) => ({ base: B.COBBLE, walls: a < 3 ? [B.PLANKD, B.TIMBER] : a < 5 ? [B.PLANKD, B.PLANK, B.BRICKD] : [B.BRICKD, B.PLANKD, B.OCHRE], trim: B.TIMBER, roofs: a < 3 ? [B.THATCH] : [B.SLATE, B.ROOFGREEN, B.SLATE], win: a < 2 ? B.TIMBER : B.WINDOW, door: B.DOOR, roof: 'gable' }),
@@ -14,6 +14,8 @@ const LOOK = {
   savanna: (a) => ({ base: B.CLAY, walls: [B.MUD, B.OCHRE, B.CLAY], trim: a < 5 ? B.MUDL : B.PLASTER, roofs: a < 5 ? [B.THATCH] : [B.THATCH, B.TERRA], win: a < 2 ? B.TIMBER : B.WINDOW, door: B.PLANKD, roof: 'hip' }),
   tropical: (a) => ({ base: B.PLANKD, walls: a < 5 ? [B.PLANK, B.HAY, B.PLANK] : [B.SKY, B.ROSE, B.OCHRE, B.PLASTER], trim: a < 5 ? B.TIMBER : B.CLOTH, roofs: a < 5 ? [B.THATCH] : [B.TERRA, B.ROOFGREEN], win: a < 2 ? B.TIMBER : B.WINDOW, door: B.PLANKD, roof: 'hip' }),
   east: (a) => ({ base: B.COBBLE, walls: a < 2 ? [B.MUDL, B.PLANK] : [B.PLASTER, B.CLOTH, B.PLASTER], trim: B.TIMBER, roofs: a < 2 ? [B.THATCH] : [B.ROOFBLUE, B.SLATE, B.ROOFGREEN], win: a < 2 ? B.TIMBER : B.WINDOW, door: B.PLANKD, roof: a < 2 ? 'hip' : 'tiers' }),
+  // wattle and thatch first, then whitewashed walls under clay tiles
+  lanka: (a) => ({ base: a < 3 ? B.CLAY : B.LATERITE, walls: a < 3 ? [B.MUD, B.MUDL, B.CLAY] : a < 5 ? [B.PLASTER, B.MUDL, B.PLASTER] : [B.PLASTER, B.WHITE, B.OCHRE, B.PLASTER], trim: a < 5 ? B.TIMBER : B.CLOTH, roofs: a < 3 ? [B.THATCH] : [B.TERRA], win: a < 2 ? B.TIMBER : B.WINDOW, door: B.PLANKD, roof: 'hip' }),
 };
 export const styleOf = (S, age, land) => (LOOK[land] && age > 0 && age < 7 ? { ...S, ...LOOK[land](age) } : S);
 // Homes with a shape of their own. Returns false when the ordinary house will do.
