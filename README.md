@@ -6,7 +6,7 @@ A living diorama made of very tiny pieces. Six people stop beside a river in the
 - **Lead your people**: the strategy game. Place buildings, choose research, share out work, send people where you want them, raise armies and go to war. Press T to look straight down, or V to play as any person in the world in third person: villagers, children, soldiers in battle, traders on the road, and people of other towns.
 - **Just watch**: the camera follows the story by itself.
 
-Choose a nation first: Sri Lanka, England, Norway, Egypt, Kenya, Brazil or Japan. Each has its flag, land, houses, clothes and animals. Sri Lanka is the first one made in full, with its own temples, great works, dress and hand drums.
+Choose a nation first: Sri Lanka, England, Norway, Egypt, Kenya, Brazil or Japan. Each has its flag, land, houses, clothes and animals. Rulers live in palaces, with servants, processions and royal days of their own. Sri Lanka is the first nation made in full, with its own temples, great works, dress and hand drums.
 
 Seasons and weather change the land and how people live in it.
 

@@ -109,6 +109,13 @@ The `low` setting skips stage 2 and all depth reads (`U.uDeep` is 0). Anything n
 - `src/render/flags.js` paints each flag once on a canvas and draws all of them as one waving cloth.
 - `src/models/palm.json` is read by the world mesher, which puts a crown on every palm trunk. The leaf cells stay in the world for felling and saves, but are not drawn.
 
+## Royal courts (0.22.1)
+
+- `src/sim/castles.js` plans the palaces (role `court`): a gate in front, an open yard, the hall behind. The plan also gives `yard`, `posts` and `inner`, so only the hall and the walls block the way.
+- `src/sim/royal.js` holds the household, the audiences and the royal days. `reign()` runs once a second and notices a new ruler, a partner or a birth by comparing with `v.reign`. `v.rite` is the day being kept; `v.march` is a procession on its way and is not saved.
+- In a procession the sim places people straight on the line (`marching()`); carts stop for them.
+- `src/world/royal.js` draws the shapes only palaces use. `src/render/regalia.js` holds royal dress, livery and what people carry.
+
 ## Models from Blender (0.22.0)
 
 - Each model is a script in `tools/blender`, so it can be made again and changed step by step. `common.py` turns profiles into shapes, shades the nooks, and writes a small file to `src/models`. `src/render/models.js` loads those files, and `actors.kit.put(name, ...)` draws them.

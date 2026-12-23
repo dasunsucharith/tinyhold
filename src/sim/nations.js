@@ -30,4 +30,6 @@ const LANKA = {
   trade: ['', '', 'Bazaar stalls', 'Pola market', 'Spice exchange', 'Arcade', 'Department store', '', ''],
   wonder: ['Rock Shelter', 'Stone Tombs', 'Sky Rock Palace', 'Golden Stupa', 'Lakeside Temple', 'Clock Lighthouse', 'Nine Arch Bridge', 'Lotus Tower', 'Lotus of Light'],
 };
-export const labelOf = (role, age, land) => (land === 'lanka' && LANKA[role]?.[age]) || ROLES[role].label[age];
+// What a ruler's house is called: first, in the classical age, in the middle ages, and after.
+const COURT = { lanka: ['Royal hall', 'Citadel palace', 'Kandyan palace', 'Hill palace'], temperate: ['Royal hall', 'Pillared palace', 'Castle', 'Brick palace'], cold: ['King\'s longhall', 'King\'s longhall', 'Great hall', 'Fortress palace'], dry: ['Pharaoh\'s house', 'Pylon palace', 'Citadel', 'Domed palace'], savanna: ['Royal enclosure', 'Royal enclosure', 'Great enclosure', 'Coral palace'], tropical: ['Great house', 'Great house', 'Great house', 'Summer palace'], east: ['Wooden palace', 'Palace of the red gate', 'Tower castle', 'Tower castle'] };
+export const labelOf = (role, age, land) => (role === 'court' && COURT[land]?.[Math.max(0, Math.min(3, age - 1))]) || (land === 'lanka' && LANKA[role]?.[age]) || ROLES[role].label[age];

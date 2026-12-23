@@ -63,6 +63,18 @@ Found while researching how other games and web engines do things. Each goes int
 - **Play:** more small surprises. Players of calm building games love detail that appears by itself around what they place, and creatures that answer when they are touched.
 - **Speed:** thin out far grass evenly, and work out sway only where it can be seen.
 
+## New in 0.22.1
+
+- Palaces and castles. A town led by a chief, a king, a queen or an emperor can now have a palace: a Kandyan palace with a cloud wall and moat, a castle with four towers, a great hall in the north, a domed citadel, a round royal enclosure, a great house under thatch, or a tiered castle keep. Each nation's palace changes with the ages. The ruler's family lives there.
+- A throne room inside, with a throne on a red carpet, a table for guests and a high bed. Most days the ruler sits there and hears people out.
+- A royal household: guards at the gate, a steward, a parasol bearer, musicians, a cook, maids and a gardener, with names and livery of their own in each nation.
+- Royal dress: crowns, capes, the striped headcloth of Egypt, feather crowns and the tall black court cap of Japan.
+- Royal days: coronations, weddings, naming days and days of mourning when they happen, and three yearly traditions for each nation. Among them are the Royal Perahera with a dressed elephant and torches, Royal Maundy, Yule toasts, the Sed festival, Festa do Divino and Niiname-sai.
+- The People panel shows the palace and the next royal day. In a town of your own you can order a royal feast.
+- If the town becomes a republic, the family moves out and the household is let go.
+- Models improved this time, all made in Blender: the throne, the crown, the state parasol and the plumed fan.
+- The traditions are simplified for a tiny town, and some are based on general knowledge more than on close study.
+
 ## New in 0.22.0
 
 - Seven nations to choose from: Sri Lanka, England, Norway, Egypt, Kenya, Brazil and Japan, each with a picture flag that waves on the flagpole and is carried by its soldiers. Other towns in a new world have nations of their own.

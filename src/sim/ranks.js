@@ -8,6 +8,7 @@ export const CREWS = {
   works: { min: 2, from: 16, per: 40, night: 1, name: nine('||Street sweeper|Lamplighter|Lamplighter|Lamplighter|Street cleaner|Street cleaner|Grounds keeper'), dept: nine('||Street sweepers|Lamplighters|Lamplighters|Public works|Public works|Public works|Public works') },
   post: { min: 1, from: 18, per: 44, night: 0, name: nine('|Messenger|Messenger|Messenger|Letter carrier|Letter carrier|Letter carrier|Courier|Courier'), dept: nine('|Messengers|Messengers|Messengers|Post|Post office|Post office|Couriers|Couriers') },
 };
+CREWS.court = { min: 1, from: 9, per: 7, night: 0, name: nine('|Servant|Servant|Servant|Servant|Servant|Servant|Servant|Servant'), dept: nine('|Royal household|Royal household|Royal household|Royal household|Royal household|Palace|Palace|Palace') }; // sim/royal.js says how many
 export const TITLES = nine('Elder|Elder|Senator|Noble|Noble|Council member|Council member|Council member|Council member');
 export const WORKING = {
   build: nine('Hut builder|Mason|Engineer|Mason|Carpenter|Builder|Builder|Builder|Builder'), wood: nine('Wood gatherer|Woodcutter|Woodcutter|Woodcutter|Woodcutter|Lumberjack|Lumberjack|Forester|Forester'),

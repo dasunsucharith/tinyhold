@@ -14,7 +14,7 @@ const fixed = (p) => p.task?.seat !== undefined || p.act === 'hammer' || !!p.han
 
 // Called once a step for each town.
 export function mingle(v, dt) {
-  const W = v.w, cells = new Map(), L = []; for (const p of v.people) { if (p.bump > 0) p.bump -= dt; if (p.hidden || p.in || p.band) continue; L.push(p); const k = (Math.floor(p.x / 2.5) + 32768) * 65536 + Math.floor(p.z / 2.5) + 32768, c = cells.get(k); if (c) c.push(p); else cells.set(k, [p]); }
+  const W = v.w, cells = new Map(), L = []; for (const p of v.people) { if (p.bump > 0) p.bump -= dt; if (p.hidden || p.in || p.band || p.part) continue; L.push(p); const k = (Math.floor(p.x / 2.5) + 32768) * 65536 + Math.floor(p.z / 2.5) + 32768, c = cells.get(k); if (c) c.push(p); else cells.set(k, [p]); }
   for (const T of [...(v.trucks ?? []), ...(v.autos ?? [])]) for (const p of L) { // nobody is ever under the wheels
     const ox = p.x - T.x, oz = p.z - T.z; if (Math.abs(ox) > 7 || Math.abs(oz) > 7 || p.hand) continue; const f = ox * T.dx + oz * T.dz, s = ox * T.dz - oz * T.dx, car = !T.front, m = (car ? 1.05 : T.half) + 0.42; if (f > (car ? T.half : T.front) + 0.6 || f < -(car ? T.half : T.rear) - 0.3 || Math.abs(s) >= m) continue; const e = s < 0 ? -1 : 1, go = Math.min(m - Math.abs(s) + 0.05, 6 * dt); const x = p.x, z = p.z; for (const w of [e, -e]) { const nx = p.x + T.dz * w * go, nz = p.z - T.dx * w * go; if (!solid(W, nx, nz)) { p.x = nx; p.z = nz; p.bump = 0.8; break; } } if (x === p.x && z === p.z) { p.x += T.dx * go; p.z += T.dz * go; }
   }

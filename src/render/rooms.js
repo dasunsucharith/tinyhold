@@ -7,6 +7,7 @@ import { drawPerson, CLOTH } from './people.js';
 import { U, blockColor } from './materials.js';
 import { B } from '../world/blocks.js';
 import { hash2, clamp } from '../core/noise.js';
+import { GOVS } from '../sim/history.js';
 
 const K = (h) => new THREE.Color(h), C = { oak: K(0x8a5f3a), dark: K(0x5a3c26), pale: K(0xc79f6c), white: K(0xf1ece2), cream: K(0xe9dcc0), iron: K(0x4a4f57), steel: K(0xb8c0c8), brass: K(0xc79a3e), clay: K(0xb5653c), stone: K(0x8f8c86), soot: K(0x2c2826), red: K(0xb8433a), blue: K(0x3f6590), green: K(0x4f7a55), teal: K(0x4f9a9a), ochre: K(0xd9a032), pink: K(0xe0a0a8), ink: K(0x22252c), straw: K(0xd8b866), leaf: K(0x4f9a4a), hide: K(0xa98556), water: K(0x6fc3e0), glow: K(0x7ff4ff), warm: K(0xffd27a), fire: K(0xff8f2c), screen: K(0x7fc4ff), paper: K(0xf5efdf), cut: K(0x75614f) };
 const GOODS = [C.red, C.ochre, C.green, C.blue, C.cream, C.teal, C.pink], M0 = mat(), J = mat(), J2 = mat(), JP = mat();
@@ -20,6 +21,7 @@ class Hand {
   cy(x, y, z, w, h, c, m = 1) { if (!this.dry) this.a.l.put(J, x, y + h / 2, z, w, h, w, c, m); return this; }
   gl(x, y, z, w, h, l, c, m = 1.2) { if (!this.dry) (l <= 0.02 ? this.a.qg : this.a.g).put(J, x, y + h / 2, z, w, h, l, c, m); return this; }
   lamp(x, y, z, c, k) { if (!this.dry) this.a.lamp(J[0] * x + J[1] * y + J[2] * z + J[3], J[5] * y + J[7], J[8] * x + J[9] * y + J[10] * z + J[11], c, k * 1.5, 1); return this; }
+  md(name, c, m = 1) { if (!this.dry) this.a.kit.put(name, J, c, m); return this; }
   // Somewhere to be: kind is sleep, eat, work or rest.
   spot(kind, x, z, d, act, o = {}) { const c = Math.cos(this.d), s = Math.sin(this.d); this.spots.push({ kind, f: this.f, x: this.x + c * x + s * z, z: this.z - s * x + c * z, d: this.d + d, act, ...o }); return this; }
   legs(w, l, h, c, z0 = 0, t = 0.09) { for (const x of [-1, 1]) for (const z of [0, 1]) this.bx(x * (w / 2 - t), 0, z0 + (z ? l - t : t), t, h, t, c); return this; }
@@ -165,7 +167,21 @@ function police(h, R, e) {
   const { a, b, c, d, f, n } = R, m = (a + c) / 2; if (f === 0) { for (let i = 0; i < 9; i++) h.at(a + 0.1 + i * 0.22, b + 1.9).cy(0, 0, 0, 0.05, 2.5, C.iron); h.at(a + 1.0, b + 1.9).bx(0, 2.45, 0, 2.0, 0.08, 0.08, C.iron).bx(0, 0.1, 0, 2.0, 0.08, 0.08, C.iron); h.at(a + 0.9, b + 0.1).bx(0, 0.4, 0.35, 1.5, 0.1, 0.6, C.pale); h.at(c - 1.0, b).shelf(1.5, 2, 'books', 5, C.dark); h.at(m + 0.4, b + 2.5).counter(1.8, e); h.at(a + 0.02, d - 1.0, HP).clock(e); h.at(m - 0.6, d - 0.8, -HP).dog(FUR[1]); }
   else { h.at(a, b + 1.6, HP).desk(e); h.at(m, b).board(e); h.at(c, b + 1.6, -HP).desk(e); h.at(a + 0.02, d - 1.0, HP).hooks(e); } if (n > 1) h.at(c - 0.5, d - 0.15, PI).stairs(f < n - 1, f > 0);
 }
-const PLAN = { home, store, craft, learn, guard, trade, power, hall, clinic, police };
+// The throne at the end of a red carpet, a long table for guests, and a high bed behind a screen.
+const HALL = { lanka: C.red, temperate: C.red, cold: C.blue, dry: C.blue, savanna: C.ochre, tropical: C.green, east: C.teal };
+function court(h, R, e) {
+  const { a, b, c, d, f, n } = R, m = (a + c) / 2, l = d - b, col = HALL[R.land] ?? C.red; if (f === 0) {
+    h.at(m, b + l / 2 + 0.4).rug(1.7, l - 0.9, col); h.at(m, b + 0.1).bx(0, 0, 0.75, 2.9, 0.16, 1.7, C.stone).bx(0, 0.16, 0.6, 2.3, 0.14, 1.3, C.pale).bx(0, 0.3, 0.6, 1.4, 0.02, 1.0, col); h.at(m, b + 0.62, 0, 0.32).md('throne', C.brass).md('thronecloth', col).spot('throne', 0, 0.06, 0, 'sit', { seat: 0.78, y: 0.32 });
+    if (h.at(m, b).far) { h.bx(0, 0.4, 0.05, 2.4, 2.35, 0.04, col).bx(0, 2.7, 0.35, 2.7, 0.14, 0.8, C.brass); for (const s of [-1, 1]) h.bx(s * 1.28, 0.3, 0.12, 0.16, 2.45, 0.2, col, 0.8).bx(s * 1.28, 1.3, 0.14, 0.2, 0.08, 0.24, C.brass); }
+    for (const s of [-1, 1]) { h.at(m + s * 1.75, b + 1.0).spot('work', 0, 0, 0, 'watch').cy(s * 0.45, 0, 0.5, 0.14, 1.15, C.brass).cy(s * 0.45, 1.12, 0.5, 0.4, 0.06, C.brass); for (let i = 0; i < 3; i++) h.gl(s * 0.45 + (i - 1) * 0.12, 1.2, 0.5, 0.05, 0.13 + 0.02 * Math.sin(h.t * 12 + i), 0.05, C.warm, 1.5); h.at(m + s * 1.25, b + 2.5, -s * HP).spot('work', 0, 0, 0, 'talk'); } h.at(m, b + 2.9, PI).spot('work', 0, 0, 0, 'honor'); h.at(m - 0.7, d - 0.6, PI).spot('work', 0, 0, 0, 'talk'); h.at(m + 0.7, d - 0.6, PI).spot('work', 0, 0, 0, 'watch');
+    const tx = a + 1.25; h.at(tx, b + 1.9).table(1.1, 2.6, Math.max(3, e), 6).candle(0.96, e); for (const s of [-1, 1]) for (const z of [-0.8, 0, 0.8]) h.at(tx + s * 0.82, b + 1.9 + z, -s * HP).chair(Math.max(2, e), 'eat'); h.at(tx, b + 1.9).rd(0, 0.96, 0.55, 0.5, 0.2, 0.34, C.ochre, 0.85).cy(0, 0.96, -0.55, 0.34, 0.1, C.brass).rd(0.06, 1.02, -0.55, 0.14, 0.14, 0.14, C.red).rd(-0.07, 1.02, -0.5, 0.14, 0.14, 0.14, C.green);
+    if (n < 2) { h.at(c - 1.05, b).bed(Math.max(3, e), col, 1.75); for (const s of [-1, 1]) h.at(c - 1.05 + s * 0.88, b + 0.1).cy(0, 0, 0, 0.08, 2.1, C.brass); h.at(c - 1.05, b).bx(0, 2.05, 0.75, 1.95, 0.1, 1.5, col); h.at(c - 2.15, b + 0.9).bx(0, 0, 0, 0.06, 1.7, 1.5, C.dark).bx(0.01, 0.12, 0, 0.07, 1.45, 1.3, col, 0.85); h.at(c - 0.05, d - 0.95, -HP).bed(Math.max(3, e), C.cream, 0.85, true); } else h.at(c - 0.3, b + 1.4, -HP).arms(e); if (l > 4.2) h.at(a + 0.02, d - 0.8, HP).sconce(e);
+  } else { // the high chamber
+    h.at(m, b + 2.2).rug(3.4, 2.2, col); h.at(m, b).bed(Math.max(3, e), col, 1.9); for (const s of [-1, 1]) for (const z of [0.1, 2.5]) h.at(m + s * 1.0, b + z).cy(0, 0, 0, 0.09, 2.2, C.brass).rd(0, 2.15, 0, 0.16, 0.18, 0.16, C.brass); h.at(m, b).bx(0, 2.15, 1.3, 2.15, 0.1, 2.6, col).bx(0, 1.95, 2.58, 2.15, 0.24, 0.05, C.brass); h.at(a + 0.8, b).wardrobe(Math.min(5, e)); h.at(a, d - 1.6, HP).desk(e); h.at(c - 0.9, b).bed(Math.max(3, e), C.cream, 0.85, true); h.at(c - 1.9, b).bed(Math.max(3, e), C.cream, 0.85, true); h.at(m - 1.7, d - 0.5).chest(); h.at(m - 2.6, b + 0.4).plant(1.2); h.at(a + 1.9, b).picture(C.ochre);
+  }
+  if (n > 1) h.at(c - 0.5, d - 0.15, PI).stairs(f < n - 1, f > 0);
+}
+const PLAN = { home, store, craft, learn, guard, trade, power, hall, clinic, police, court };
 
 export class Rooms {
   constructor(actors) { this.a = actors; this.h = new Hand(actors); this.now = null; this.who = []; this.folk = new Map(); }
@@ -184,15 +200,15 @@ export class Rooms {
   // Height of the floor on show, for the camera.
   get y() { const n = this.now; return n && !n.shut ? n.b.y + 1 + n.R.y0 + n.fy * n.R.fh : null; }
   inside() { const { v, b } = this.now; return v.people.filter((p) => !p.band && (p.hidden ? p.home === b.id : p.in === b.id)); }
-  lay(f) { const { R, b, era } = this.now, h = this.h; h.f = f; h.seed = b.seed ?? 1; if (R.round) return hut(h, R, era); const A = { a: R.x0 + 1, b: R.z0 + 1, c: R.x1, d: R.z1, f, n: R.floors, seed: h.seed % 97, flue: R.flue }; (PLAN[b.role] ?? store)(h, A, era); if (!h.dry) lived(PLAN[b.role] ? b.role : 'store', h, A, era); }
+  lay(f) { const { R, b, era } = this.now, h = this.h; h.f = f; h.seed = b.seed ?? 1; if (R.round) return hut(h, R, era); const A = { a: R.x0 + 1, b: R.z0 + 1, c: R.x1, d: R.z1, f, n: R.floors, seed: h.seed % 97, flue: R.flue, land: this.now.v.land }; (PLAN[b.role] ?? store)(h, A, era); if (!h.dry) lived(PLAN[b.role] ? b.role : 'store', h, A, era); }
   // Give everyone indoors something to do, and walk them to it, by the stairs if need be.
   settle(S, dt) {
     const N = this.now, G = this.a.game, hour = G.sunHour, R = N.R, door = R.round ? [R.round[0], R.round[1] + R.round[2] * 0.8] : [(R.door ?? (R.x0 + R.x1) / 2) + 0.5, R.z1 - 0.35], stair = R.round ? door : [R.x1 - 0.5, R.z1 - 2.6]; for (const p of this.folk.keys()) if (!S.includes(p)) this.folk.delete(p);
     for (const p of S) {
-      let s = this.folk.get(p); const kid = N.v.isChild(p), want = N.b.role !== 'home' && !p.hidden ? 'work' : p.asleep ? 'sleep' : hour > 17.5 && hour < 19.8 ? 'eat' : hour > 19.8 ? 'rest' : p.id % 2 ? 'work' : 'eat';
+      let s = this.folk.get(p); const kid = N.v.isChild(p), want = N.b.role === 'court' && p.id === N.v.lead && !p.asleep && hour < 17.5 ? 'throne' : N.b.role !== 'home' && !p.hidden ? 'work' : p.asleep ? 'sleep' : hour > 17.5 && hour < 19.8 ? 'eat' : hour > 19.8 ? 'rest' : p.id % 2 ? 'work' : 'eat';
       if (!s) this.folk.set(p, (s = { fresh: !dt, x: door[0], z: door[1], f: 0, legs: [], left: 0, S: {} }));
       if (want === 'sleep' && s.spot?.kind === 'sleep') { s.left = 5; s.want = want; } else if ((s.left -= dt) <= 0 || (s.spot && s.want !== want && (want === 'sleep' || s.want === 'sleep'))) {
-        const taken = new Set([...this.folk.values()].map((o) => o !== s && o.spot)); let best = null, bs = 1e9; N.spots.forEach((q, i) => { if (taken.has(q)) return; const c = (q.kind === want ? 0 : q.kind === 'sleep' ? 60 : 12) + (q.kind === 'sleep' && !!q.kids !== kid ? 14 : 0) + (kid && q.act === 'cook' ? 9 : 0) + Math.abs(q.f - s.f) * (want === 'sleep' ? 1 : 4) + hash2(p.id, i, Math.floor(this.a.t / 11)) * 9; if (c < bs) { bs = c; best = q; } });
+        const taken = new Set([...this.folk.values()].map((o) => o !== s && o.spot)); let best = null, bs = 1e9; N.spots.forEach((q, i) => { if (taken.has(q)) return; const c = (q.kind === want ? 0 : q.kind === 'sleep' || q.kind === 'throne' ? 60 : 12) + (q.kind === 'sleep' && !!q.kids !== kid ? 14 : 0) + (kid && q.act === 'cook' ? 9 : 0) + Math.abs(q.f - s.f) * (want === 'sleep' ? 1 : 4) + hash2(p.id, i, Math.floor(this.a.t / 11)) * 9; if (c < bs) { bs = c; best = q; } });
         if (want === 'sleep' && best?.kind !== 'sleep') best = this.mat(p, s, taken) ?? best;
         s.want = want; s.left = 9 + Math.random() * 14; if (best && best !== s.spot) { s.spot = best; const mid = R.round ? null : [(R.x0 + R.x1 + 1) / 2, (R.z0 + R.z1 + 1) / 2 + 1.1]; s.legs = best.f === s.f ? [mid, [best.x, best.z]] : [stair, { f: best.f }, mid, [best.x, best.z]]; s.legs = s.legs.filter(Boolean); if (s.fresh) { s.fresh = false; s.legs = []; s.x = best.x; s.z = best.z; s.f = best.f; s.d = best.d; } }
       }
@@ -227,7 +243,7 @@ export class Rooms {
     }
     const S = this.inside(); this.settle(S, dt * Math.min(3, Math.max(0.6, view.speed || 0)) * (view.speed ? 1 : 0)); this.who = S;
     if (N.k > 0.4) for (const [p, s] of this.folk) { if (s.f !== N.f) continue; const q = s.moving ? null : s.spot, [X, Z] = w(s.x, s.z), dir = (s.d ?? 0) + b.rot * HP; s.S.dir = s.S.dir ?? dir; s.S.dir += Math.atan2(Math.sin(dir - s.S.dir), Math.cos(dir - s.S.dir)) * (q?.down ? 1 : Math.min(1, dt * 9)); s.S.v = s.moving ? 2.6 : 0; const kid = v.isChild(p); if (q?.down && dt > 0) s.S.pose = undefined;
-      drawPerson(a.kit, a.r, a.k, a.g, { ...p, dir: s.S.dir, carry: null, cheer: 0 }, X, fl + (q?.y ?? 0) + 0.02, Z, { era: v.age, land: v.land, age: v.ageOf(p), kid, moving: s.moving, act: q && !q.down ? q.act : null, lead: p.id === v.lead, cold: false, wet: 0, seat: q?.seat, down: q?.down, scale: q?.down ? 0.86 : 1, indoors: true }, s.S, dt, a.t); a.picks.push({ p, v, x: X, y: fl, z: Z });
+      drawPerson(a.kit, a.r, a.k, a.g, { ...p, dir: s.S.dir, carry: null, cheer: 0 }, X, fl + (q?.y ?? 0) + 0.02, Z, { era: v.age, land: v.land, age: v.ageOf(p), kid, moving: s.moving, act: q && !q.down ? q.act : null, lead: p.id === v.lead ? (GOVS[v.gov]?.heir ? 2 : 1) : 0, cold: false, wet: 0, seat: q?.seat, down: q?.down, scale: q?.down ? 0.86 : 1, indoors: true }, s.S, dt, a.t); a.picks.push({ p, v, x: X, y: fl, z: Z });
       if (q?.down) { h.at(q.x, q.z, q.d); if (q.mat) h.bx(0, 0.02, -0.4, 0.95, 0.12, q.kids ? 1.8 : 2.4, C.cream).rd(0, 0.12, q.kids ? -1.0 : -1.3, 0.62, 0.14, 0.36, C.paper); h.bx(0, q.y + 0.1, q.kids ? -0.25 : -0.32, (q.w ?? 1) + 0.02, 0.34 + 0.02 * Math.sin(a.t * 1.6 + p.id), q.kids ? 1.05 : 1.45, q.c); if (Math.sin(a.t * 1.1 + p.id) > 0.5) h.gl(0.3, q.y + 0.9 + (a.t * 0.4 + p.id) % 0.5, -1.4, 0.09, 0.09, 0.03, C.white, 0.9); }
       if (view.selected === p) a.g.box(X, fl + 3 + Math.sin(a.t * 4) * 0.12, Z, 0.35, 0.35, 0.35, C.warm, a.t * 2, 0, 1.4);
     }

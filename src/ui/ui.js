@@ -13,6 +13,7 @@ import { GOVS, TEMPERS, ARMS } from '../sim/history.js';
 import { ANIMALS, LANDS, here } from '../render/animals.js';
 import { flagKey, flagURL } from '../render/flags.js';
 import { GREAT } from '../sim/works.js';
+import { palace, crownland, riteName, nextRite, feastNow } from '../sim/royal.js';
 import { AIRCOST } from '../sim/air.js';
 import { RAILCOST, SHIPCOST, along } from '../sim/lines.js';
 
@@ -144,14 +145,19 @@ export class UI {
   }
   notice(big, small, act, f) { const e = this.$.notice; e.replaceChildren(el('b', {}, big), el('span', {}, small), btn(act, () => { e.classList.add('hidden'); f(); }, { cls: 'on' })); e.classList.remove('hidden'); clearTimeout(this.nt); this.nt = setTimeout(() => e.classList.add('hidden'), 12000); }
   // The neighbours: who leads them, what they think of you, and what you can say back.
+  // The palace, the next royal day, and a feast when you want one.
+  crown(v, own) {
+    if (!crownland(v)) return ''; const b = palace(v), a = this.app, n = nextRite(v), d = n && Math.round(n.days); if (!b) return el('p', {}, v.buildings.some((q) => q.role === 'court') ? 'A palace is being built for the ruler.' : 'There is no palace yet, so nobody serves the ruler and no royal days are kept.');
+    return el('p', {}, `${labelOf('court', b.age, v.land)}: ${v.rite ? `today is the ${riteName(v)}.` : n ? `the next royal day is the ${n.name}, ${d < 1 ? 'very soon' : d === 1 ? 'in a day' : `in ${d} days`}.` : ''} `, own && !v.rite ? btn('Hold a royal feast', () => { const why = feastNow(v); if (why) a.tell(why); this.folk(true); }) : null);
+  }
   // Everyone alive, town by town: play as them, or tell them what to do.
   folk(on) {
     const w = this.$.folk, a = this.app, G = a.game; if (on === null) { if (w.classList.contains('hidden')) return; } else { w.classList.toggle('hidden', !on); if (!on) return; this.$.journal.classList.add('hidden'); this.$.world.classList.add('hidden'); this.folkKey = ''; }
-    const v = G.villages[this.town ?? 0] ?? G.home, own = a.mode === 'lead' && G.ours(v), key = [v.id, own, a.me?.id, G.villages.length, ...[...v.people, ...E.roaming(v)].map((p) => p.id + p.job + p.band)].join(); if (key === this.folkKey) return; this.folkKey = key; const at = this.folkList?.scrollTop ?? 0;
+    const v = G.villages[this.town ?? 0] ?? G.home, own = a.mode === 'lead' && G.ours(v), key = [v.id, own, a.me?.id, G.villages.length, v.rite?.k, palace(v)?.id, v.gov, Math.floor(G.day), ...[...v.people, ...E.roaming(v)].map((p) => p.id + p.job + p.band)].join(); if (key === this.folkKey) return; this.folkKey = key; const at = this.folkList?.scrollTop ?? 0;
     const pickTown = el('select', { 'aria-label': 'Town', on: { change: (e) => { this.town = +e.target.value; e.target.blur(); this.folk(true); } } }, ...G.villages.map((o) => el('option', { value: String(o.id) }, `${o.name}, ${o.people.length} people`))); pickTown.value = String(v.id);
     const what = (p) => (p.road ? E.calling(v, p) + ' on the road' : v.isChild(p) ? 'Child' : p.band ? 'Soldier' : calling(v, p)), L = [...v.people].sort((p, q) => (q.id === v.lead) - (p.id === v.lead) || !!q.band - !!p.band || v.isChild(p) - v.isChild(q) || p.name.localeCompare(q.name)); L.push(...E.roaming(v));
     this.folkList = el('div', { cls: 'list' }, ...L.map((p) => el('div', { cls: 'one' }, el('span', {}, el('b', {}, `${p.name} ${p.kin}`), el('small', {}, `${what(p)}, ${Math.floor(v.ageOf(p) * 1.5)}`)), p === a.me ? el('em', {}, 'You') : btn('Play', () => { a.embody(p, v); this.folk(null); }, { title: `Third person as ${p.name}` }), own && !p.band && !v.isChild(p) && p !== a.me ? btn('Command', () => { if (a.me) a.leaveBody(); a.sit(v); a.look(p.x, p.z, 60); a.choose({ squad: [p], sel: { p, v } }); }) : p.band && !p.road && own ? btn('Army', () => { const q = C.mine(G).find((o) => o.id === p.band); if (!q) return a.tell('This army defends the village on its own'); if (a.me) a.leaveBody(); a.look(q.x, q.z, 60); a.pickArmy(q); }) : null)));
-    const O = order(v), many = (n, one, more) => `${n} ${n === 1 ? one : more}`; w.replaceChildren(el('h2', {}, 'People'), pickTown, el('p', {}, `${v.leaderName()} leads${O.council ? `, with a council of ${O.council}` : ''}. ${many(O.work, 'person works', 'people work')} with their hands, and there ${O.kids === 1 ? 'is' : 'are'} ${many(O.kids, 'child', 'children')}.`), O.crews.length ? el('p', {}, O.crews.map((q) => `${q.name}: ${q.n}`).join(', ') + `. ${many(O.up, 'person works', 'people work')} nights.`) : '', this.folkList, btn('Close', () => this.folk(false))); this.folkList.scrollTop = at;
+    const O = order(v), many = (n, one, more) => `${n} ${n === 1 ? one : more}`; w.replaceChildren(el('h2', {}, 'People'), pickTown, el('p', {}, `${v.leaderName()} leads${O.council ? `, with a council of ${O.council}` : ''}. ${many(O.work, 'person works', 'people work')} with their hands, and there ${O.kids === 1 ? 'is' : 'are'} ${many(O.kids, 'child', 'children')}.`), O.crews.length ? el('p', {}, O.crews.map((q) => `${q.name}: ${q.n}`).join(', ') + `. ${many(O.up, 'person works', 'people work')} nights.`) : '', this.crown(v, own), this.folkList, btn('Close', () => this.folk(false))); this.folkList.scrollTop = at;
   }
   world(on) {
     const w = this.$.world, a = this.app, g = a.game, L = g.realm, h = g.home; if (on === null) { if (w.classList.contains('hidden') || w.matches(':hover') && this.worldKey === this.worldNow()) return; } else { w.classList.toggle('hidden', !on); if (on) { this.$.journal.classList.add('hidden'); this.$.folk.classList.add('hidden'); } } if (on === false) return; this.worldKey = this.worldNow();

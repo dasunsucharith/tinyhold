@@ -1,4 +1,5 @@
 // Shapes of Sri Lankan buildings, drawn with the tools of arch.js: stupas, double-pitched roofs, the great rock, the viaduct, lotus petals.
+import { royal } from './royal.js';
 import { B } from './blocks.js';
 const TAU = Math.PI * 2, PEN = [B.BLUE, B.YELLOW, B.RED, B.CLOTH, B.SAFFRON], lerp = (a, b, t) => a + (b - a) * t, h1 = (n) => { const s = Math.sin(n * 91.7 + 4.1) * 43758.5453; return s - Math.floor(s); };
 const cut = (P, f) => { if (f > 0.97) return P; const y0 = P[0][1], top = y0 + (P.at(-1)[1] - y0) * f, n = P.findIndex((q) => q[1] > top); return n < 0 ? P : P.slice(0, Math.max(2, n)); };
@@ -44,5 +45,6 @@ export function isle(A, q, f) {
       for (let ring = 0; ring < 2; ring++) for (let i = 0; i < q.n; i++) { const a = (i + ring * 0.5) / q.n * TAU, sc = ring ? 0.93 : 1, P = (t, e) => { const r = rad(t) * sc, w = Math.PI / q.n * 1.12 * wid(t) * (e ? 1 : 0), b = a + (e || 0) * w, bend = e ? 0.965 : 1.03; return [cx + Math.cos(b) * r * bend, Y(t) + (ring ? q.h * 0.05 : 0), cz + Math.sin(b) * r * bend]; }; for (let k = 0; k < K; k++) { const t0 = k / K, t1 = (k + 1) / K; for (const e of [-1, 1]) { const v = [P(t0, 0), P(t0, e), P(t1, e), P(t1, 0)], n = vnorm(v[0], v[1], v[2]), id = k > K * 0.62 ? q.id : (k + ring) % 2 || k > 2 ? q.id : q.id2, out = [Math.cos(a), 0.2 - q.shut * 0.2, Math.sin(a)]; if (Math.hypot(...n) < 1e-4) continue; A.quad(...v, id, out); A.quad(...v.map((z) => [cx + (z[0] - cx) * 0.965, z[1] + 0.03, cz + (z[2] - cz) * 0.965]), q.id2, out.map((z) => -z), 2); } } } return;
     }
     case 'pennants': { if (f < 0.5) return; const { a, b, n } = q, P = (t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - Math.sin(t * Math.PI) * 0.7, lerp(a[2], b[2], t)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, s = [(b[2] - a[2]) / l, 0, -(b[0] - a[0]) / l]; let o = P(0); for (let i = 1; i <= 6; i++) { const p = P(i / 6); A.bar(o, p, 0.025, B.CLOTH, 3); o = p; } if (!lod) for (let i = 0; i < n; i++) { const u = P((i + 0.2) / n), v = P((i + 0.8) / n), id = PEN[i % 5], d = 0.52; for (const e of [-1, 1]) { const h = s.map((z) => z * e); A.quad(u, v, [v[0] + h[0] * 0.02, v[1] - d, v[2]], [u[0], u[1] - d, u[2]], id, h); } } }
+    default: royal(A, q, f);
   }
 }

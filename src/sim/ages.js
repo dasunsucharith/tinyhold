@@ -84,6 +84,7 @@ export const ROLES = {
   clinic: { w: 9, d: 9, min: 2, wood: 14, stone: 12, label: ['', '', 'House of healing', 'Infirmary', 'Hospital', 'Hospital', 'Hospital', 'Medical centre', 'Clinic of light'] },
   police: { w: 9, d: 9, min: 4, wood: 12, stone: 14, label: ['', '', '', '', 'Watch house', 'Police station', 'Police station', 'Police station', 'Peace house'] },
   power: { w: 11, d: 9, min: 5, wood: 20, stone: 26, label: ['', '', '', '', '', 'Steam works', 'Power station', 'Solar field', 'Fusion core'] },
+  court: { w: 17, d: 17, min: 1, wood: 40, stone: 44, label: ['', 'Royal hall', 'Palace', 'Castle', 'Palace', 'Palace', 'Palace', 'Palace', 'Palace'] },
   wonder: { w: 17, d: 17, min: 0, wood: 50, stone: 60, label: AGES.map((a) => a.wonder) },
 };
 export const HOME_CAP = [4, 5, 5, 6, 7, 8, 10, 12, 14];

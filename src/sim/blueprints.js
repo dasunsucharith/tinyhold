@@ -5,6 +5,7 @@ import { B } from '../world/blocks.js';
 import { STYLE, ROLES } from './ages.js';
 import { styleOf, landHome } from './lands.js';
 import { lanka } from './lanka.js';
+import { castle } from './castles.js';
 
 const NAT = new Uint8Array(256), SOFTB = new Uint8Array(256); for (const k of ['PATH', 'PAVE', 'GRASS', 'ROADCOB']) NAT[B[k]] = 1; for (const k of ['LEAF', 'LEAF2', 'JLEAF', 'JLEAF2', 'BLOSSOM', 'BUSH', 'GRASS', 'GRASS2']) SOFTB[B[k]] = 1;
 class Plan {
@@ -208,7 +209,7 @@ const cache = new Map();
 export function blueprint(role, age, seed, rot, land = 'temperate') {
   const k = `${role}|${age}|${seed}|${rot}|${land}`; if (cache.has(k)) return cache.get(k);
   const R = ROLES[role], p = new Plan(R.w, R.d), r = new Rng(seed * 977 + age * 31 + role.length), S = styleOf(STYLE[age], age, land);
-  if (land === 'lanka' && lanka(role, p, age, S, r, body, (a) => works[role](p, a, S, r))) { /* built the island's way */ } else if (role === 'home') homes(p, age, S, r, land); else if (role === 'wonder') wonders[age](p, r); else works[role](p, age, S, r);
+  if (role === 'court') { const a = Math.min(age, 5); castle(p, a, styleOf(STYLE[a], a, land), r, body, land); } else if (land === 'lanka' && lanka(role, p, age, S, r, body, (a) => works[role](p, a, S, r))) { /* built the island's way */ } else if (role === 'home') homes(p, age, S, r, land); else if (role === 'wonder') wonders[age](p, r); else works[role](p, age, S, r);
   if (land !== 'dry' && (role === 'home' || (role === 'learn' && land !== 'lanka') || role === 'store')) garden(p, r, R.w, R.d, S, age);
   // where people can be inside it, if there is an inside (drawn by render/rooms.js)
   if (role === 'home' && land !== 'lanka') { if (age === 0 ? land !== 'dry' && land !== 'tropical' : land === 'savanna' && age < 5) p.room = { round: [4.5, 4.5, 2.35], y0: 0, fh: 4, floors: 1 }; else if (land === 'tropical' && age && age < 6) p.room = { x0: 1, z0: 1, x1: 7, z1: 6, y0: 3, fh: 4, floors: 1, door: 4 }; else if (p.room && age >= 3 && age <= 5 && (land === 'temperate' || land === 'cold')) p.room.flue = true; } else if (role === 'guard') p.room = { x0: 1, z0: 1, x1: 5, z1: 5, y0: 0, fh: 5, floors: Math.max(1, Math.floor([0, 0, 11, 13, 16, 12, 12, 14, 22][age] / 5)), door: 3 };
@@ -218,6 +219,6 @@ export function blueprint(role, age, seed, rot, land = 'temperate') {
   for (const [key, id] of p.m) { const [x, z] = turn((key & 255) - 64, ((key >> 8) & 255) - 64), b = [x, (key >> 16) - 8, z, id], o = p.own.get(key); blocks.push(b); if (o && id) parts[o - 1].cells.push(b); }
   blocks.sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]);
   const side = rot % 2 === 1, spin = p.spin && { ...p.spin, ...(([x, y, z]) => ({ x, y, z }))(t3([p.spin.x, p.spin.y, p.spin.z])), rot }, glow = p.glow && { ...p.glow, ...(([x, y, z]) => ({ x, y, z }))(t3([p.glow.x, p.glow.y, p.glow.z])) };
-  const out = { w: side ? d : w, d: side ? w : d, W: w, D: d, rot, role, blocks, parts: parts.filter((q) => q.cells.length), door: turn(w >> 1, d), smoke: p.smoke.map(t3), crops: p.crops.map(t3), spin, glow, open: p.open, room: p.room, props: p.props?.map((q) => { const [x, z] = turn(q.x, q.z); return { ...q, x, z, d: (q.d + rot) % 4 }; }) };
+  const out = { w: side ? d : w, d: side ? w : d, W: w, D: d, rot, role, blocks, parts: parts.filter((q) => q.cells.length), door: turn(w >> 1, p.front ?? d), front: p.front, yard: p.yard?.map(([x, z]) => turn(x, z)), posts: p.posts?.map(([x, z]) => turn(x, z)), inner: p.court ? Array.from({ length: (p.room.x1 - p.room.x0 + 1) * (p.room.z1 - p.room.z0 + 1) }, (_, i) => turn(p.room.x0 + i % (p.room.x1 - p.room.x0 + 1), p.room.z0 + Math.floor(i / (p.room.x1 - p.room.x0 + 1)))) : undefined, gateway: p.yard ? turn(w >> 1, d) : undefined, smoke: p.smoke.map(t3), crops: p.crops.map(t3), spin, glow, open: p.open, room: p.room, props: p.props?.map((q) => { const [x, z] = turn(q.x, q.z); return { ...q, x, z, d: (q.d + rot) % 4 }; }) };
   cache.set(k, out); return out;
 }

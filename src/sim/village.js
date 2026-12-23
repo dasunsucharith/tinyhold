@@ -9,6 +9,7 @@ import { blueprint } from './blueprints.js';
 import { findPath } from './path.js';
 import { meet, converse } from './talk.js';
 import { localDecide } from './minds.js';
+import { crownland, reign, marching, celebrate, audience, stopRite } from './royal.js';
 import { GOVS, RULES, TEMPERS, ARMS, MOMENTS, FAILS, FIERY } from './history.js';
 
 const HER = 'Ada Mira Elin Suri Nala Tamsin Isla Wren Kavya Odile Runa Zara Fern Leota Amaya Noor Petra Sable Yara Dilini Hana Ines Maeve Oona'.split(' ');
@@ -183,8 +184,8 @@ export class Village {
   findSite(role) {
     const R = ROLES[role], r = this.rng, top = []; let bs = 1e9;
     const reach = 13 + Math.sqrt(this.buildings.length + 1) * 9;
-    const big = role === 'wonder', k = Math.min(5, this.tight?.[role] ?? 0), tries = (big ? 1500 : 420) + k * 700; // every failed search makes the next one bolder
-    const row = this.streets?.e.filter((E) => !E.no) ?? [], front = row.length && this.age > 2 && !['farm', 'power', 'wonder'].includes(role);
+    const big = role === 'wonder' || role === 'court', k = Math.min(5, this.tight?.[role] ?? 0), tries = (big ? 1500 : 420) + k * 700; // every failed search makes the next one bolder
+    const row = this.streets?.e.filter((E) => !E.no) ?? [], front = row.length && this.age > 2 && !['farm', 'power', 'wonder', 'court'].includes(role);
     for (let n = 0; n < tries; n++) {
       if (front && n % 2) { // a plot on the street, facing it
         const E = row[Math.floor(r.next() * row.length)], { o, a, b } = span(E, this.streets), plus = r.next() < 0.5, rot = E.ax ? (plus ? 3 : 1) : plus ? 2 : 0, w = rot % 2 ? R.d : R.w, d = rot % 2 ? R.w : R.d, t = Math.round(a + 7 + r.next() * Math.max(0, b - a - 13 - (E.ax ? d : w))), q = plus ? o + 7 : o - 6 - (E.ax ? w : d), x = E.ax ? q : t, z = E.ax ? t : q;
@@ -194,7 +195,7 @@ export class Village {
       const a = r.next() * 6.283, far = (n > 900 ? 2.1 : n > 260 ? 1.5 : 1) + (n > 400 ? k * 0.45 : 0), dist = 9 + r.next() * reach * far, tx = Math.round(this.x + Math.cos(a) * dist), tz = Math.round(this.z + Math.sin(a) * dist);
       const dx = this.x - tx, dz = this.z - tz, rot = Math.abs(dz) > Math.abs(dx) ? (dz > 0 ? 0 : 2) : (dx > 0 ? 1 : 3);
       const w = rot % 2 ? R.d : R.w, d = rot % 2 ? R.w : R.d, x = tx - (w >> 1), z = tz - (d >> 1);
-      let s = role === 'farm' ? Math.abs(dist - 34) * 0.7 : role === 'power' ? Math.abs(dist - 48) : role === 'wonder' ? Math.abs(dist - 26) : role === 'home' ? dist : dist * 1.1;
+      let s = role === 'farm' ? Math.abs(dist - 34) * 0.7 : role === 'power' ? Math.abs(dist - 48) : big ? Math.abs(dist - 26) : role === 'home' ? dist : dist * 1.1;
       if (s >= bs) continue; const range = this.siteOk(x, z, w, d, (big ? 4 + Math.floor(Math.min(n, 1500) / 190) : n > 300 ? 6 : 4) + (n > 400 ? k * 3 : 0)); if (range === null) continue;
       s += range * 4; if (s < bs) { top.push({ s, x, z, rot, w, d }); top.sort((p, q) => p.s - q.s); if (top.length > 7) { top.pop(); bs = top[6].s; } }
     }
@@ -210,7 +211,7 @@ export class Village {
     const y = Math.max(WL + 1, hs[hs.length >> 1]);
     for (const t of [...W.treesNear(s.x + (s.w >> 1), s.z + (s.d >> 1), Math.max(s.w, s.d))]) if (t.alive && t.x >= s.x - 4 && t.z >= s.z - 4 && t.x < s.x + s.w + 4 && t.z < s.z + s.d + 4) { this.game.fell(t, t.x - s.x - s.w / 2, t.z - s.z - s.d / 2); this.wood += 3; }
     for (let j = -1; j <= s.d; j++) for (let i = -1; i <= s.w; i++) { const inn = i >= 0 && j >= 0 && i < s.w && j < s.d, g = W.groundAt(s.x + i, s.z + j); W.setColumn(s.x + i, s.z + j, inn ? y : clamp(g, y - 1, y + 1)); if (inn) W.set(s.x + i, y + 1, s.z + j, 0); }
-    const b = { id: this.nextId++, role, age: this.age, wage: role === 'wonder' ? this.age : -1, seed: this.rng.int(1, 9), x: s.x, z: s.z, y, rot: s.rot, w: s.w, d: s.d, done: false, first: true, grow: 0, stage: 0, fire: 0, prev: null };
+    const b = { id: this.nextId++, role, age: this.age, wage: role === 'wonder' ? this.age : -1, seed: this.rng.int(1, 9), x: s.x, z: s.z, y, rot: s.rot, w: s.w, d: s.d, done: false, first: true, grow: 0, stage: 0, fire: 0, prev: null, ...(role === 'court' && { ease: 0.3 }) };
     this.buildings.push(b); this.plan(b); this.reserve(b);
     b.moved = this.game.time; this.roadQ.push(...s.road);
     return b;
@@ -224,7 +225,7 @@ export class Village {
     const bp = this.plansOf(b), W = this.w;
     for (let j = 0; j < b.d; j++) for (let i = 0; i < b.w; i++) W.setOcc(b.x + i, b.z + j, RESERVED);
     for (const [x, y, z, id] of bp.blocks) if (y >= 0 && y < 3 && SOLID[id] && W.occAt(b.x + x, b.z + z) !== BLOCKED) W.setOcc(b.x + x, b.z + z, BLOCKED);
-    if (!bp.open && b.role !== 'wonder') for (let j = 1; j < b.d - 1; j++) for (let i = 1; i < b.w - 1; i++) W.setOcc(b.x + i, b.z + j, BLOCKED);
+    if (bp.inner) for (const [i, j] of bp.inner) W.setOcc(b.x + i, b.z + j, BLOCKED); else if (!bp.open && b.role !== 'wonder') for (let j = 1; j < b.d - 1; j++) for (let i = 1; i < b.w - 1; i++) W.setOcc(b.x + i, b.z + j, BLOCKED);
   }
   // Work left = every block that differs from the plan. Used for new builds, repairs and upgrades alike.
   plan(b) {
@@ -232,7 +233,7 @@ export class Village {
     for (const [x, y, z, id] of bp.blocks) { want.add(x + 64 + (z + 64) * 256 + (y + 8) * 65536); if (W.get(b.x + x, b.y + 1 + y, b.z + z) !== id) ops.push([b.x + x, b.y + 1 + y, b.z + z, id]); }
     if (b.prev) for (const [x, y, z] of this.plansOf(b, b.prev).blocks) if (!want.has(x + 64 + (z + 64) * 256 + (y + 8) * 65536)) { const t = y < 0 ? this.turf : 0; if (W.get(b.x + x, b.y + 1 + y, b.z + z) !== t) ops.push([b.x + x, b.y + 1 + y, b.z + z, t]); }
     ops.sort((p, q) => p[1] - q[1]);
-    b.ease = 1; if (b.clear && b.prev) { const same = ops.length, down = []; for (const [x, y, z] of this.plansOf(b, b.prev).blocks) if (y >= 0 && W.get(b.x + x, b.y + 1 + y, b.z + z)) down.push([b.x + x, b.y + 1 + y, b.z + z, 0]); down.reverse(); const up = ops.filter((o) => o[3]); for (const [x, y, z, id] of bp.blocks) if (y >= 0 && W.get(b.x + x, b.y + 1 + y, b.z + z) === id && id) up.push([b.x + x, b.y + 1 + y, b.z + z, id]); up.sort((p, q) => p[1] - q[1]); ops.length = 0; ops.push(...down, ...up); b.ease = Math.min(1, same / Math.max(1, down.length * 0.3 + up.length)); } // the whole job takes no more work than changing the old one would
+    b.ease = b.role === 'court' ? 0.3 : 1; if (b.clear && b.prev) { const same = ops.length, down = []; for (const [x, y, z] of this.plansOf(b, b.prev).blocks) if (y >= 0 && W.get(b.x + x, b.y + 1 + y, b.z + z)) down.push([b.x + x, b.y + 1 + y, b.z + z, 0]); down.reverse(); const up = ops.filter((o) => o[3]); for (const [x, y, z, id] of bp.blocks) if (y >= 0 && W.get(b.x + x, b.y + 1 + y, b.z + z) === id && id) up.push([b.x + x, b.y + 1 + y, b.z + z, id]); up.sort((p, q) => p[1] - q[1]); ops.length = 0; ops.push(...down, ...up); b.ease = Math.min(1, same / Math.max(1, down.length * 0.3 + up.length)); } // the whole job takes no more work than changing the old one would
     b.ops = ops; b.oi = 0; return ops.length;
   }
   // Pulling a building down, from the roof to the ground, so that something better can use the land.
@@ -240,7 +241,7 @@ export class Village {
   raze(b, next) {
     this.setStage(b, 0); b.raze = true; b.done = false; b.first = false; b.repair = false; b.prev = null; b.moved = this.game.time; const c = this.costOf(b.role); this.wood += c.wood * 0.25; this.stone += c.stone * 0.25;
     let room = next?.role === 'home' ? HOME_CAP[next.age] - this.residents(next) : 0; for (const p of this.people) if (p.home === b.id) { p.home = room-- > 0 ? next.id : 0; if (p.hidden) { p.hidden = false; p.task = null; p.path = null; } if (!p.home) this.findHome(p); }
-    this.plan(b); if (b.role === 'home' || b.role === 'learn' || b.role === 'trade') this.log(`The old ${labelOf(b.role, b.age, this.land).toLowerCase()} comes down${next === 'asked' ? '' : ' to make room for a street'}.`); this.effects();
+    this.plan(b); if (b.role === 'home' || b.role === 'learn' || b.role === 'trade' || b.role === 'court') this.log(`The old ${labelOf(b.role, b.age, this.land).toLowerCase()} comes down${next === 'asked' ? '' : ' to make room for a street'}.`); this.effects();
   }
   // Do all the work on a building at once.
   hasten(b) { for (let t = 0; t < 4 && !b.done && this.buildings.includes(b); t++) { for (const [x, y, z, id] of b.ops.slice(b.oi)) this.w.set(x, y, z, id); b.oi = b.ops.length; this.complete(b); } }
@@ -291,10 +292,10 @@ export class Village {
     for (const role of Object.keys(ROLES)) {
       const R = ROLES[role]; if (this.noRoom?.[role] > this.game.time || this.age < R.min || (R.tech && !this.has(R.tech))) continue;
       if (role === 'wonder' && (this.buildings.some((b) => b.wage === this.age) || this.openTechs().length > 1)) continue;
-      if (this.count(role) >= MOST[role]) continue;
+      if (this.count(role) >= MOST[role] || (role === 'court' && !crownland(this))) continue;
       const c = this.costOf(role); o.push({ id: role, label: labelOf(role, this.age, this.land), cost: c, afford: can(role), have: this.count(role) });
     }
-    const old = this.buildings.filter((b) => b.done && b.twin === undefined && b.age < this.age && b.role !== 'wonder').sort((a, b) => a.age - b.age)[0];
+    const old = this.buildings.filter((b) => b.done && b.twin === undefined && b.age < this.age && b.role !== 'wonder' && !(b.role === 'court' && (b.age > 4 || !crownland(this)))).sort((a, b) => a.age - b.age)[0];
     if (old) { const c = this.costOf(old.role); o.push({ id: 'upgrade', label: `Rebuild a ${AGES[old.age].name} ${old.role} in today's style`, cost: { wood: Math.round(c.wood / 2), stone: Math.round(c.stone / 2) }, afford: this.wood >= c.wood / 2 && this.stone >= c.stone / 2, target: old.id }); }
     o.push({ id: 'wait', label: 'Save resources', cost: { wood: 0, stone: 0 }, afford: true }); return o;
   }
@@ -336,7 +337,7 @@ export class Village {
     if (this.trial) this.stepTrial(dt); this.armory(dt); if ((this.tRule = (this.tRule ?? 2) - dt) < 0) { this.tRule = 5; this.rule(5 / G.DAY); } if (this.rally && G.time > this.rally.till) this.rally = null;
     this.learn(dt * 0.012 * this.pop * this.fx.learn * (1 + this.lag * 0.6));
     for (const b of this.buildings) if (b.role === 'farm' && b.done) this.farmStep(b, dt);
-    nights(this, dt); for (const p of [...this.people]) this.stepPerson(p, dt); mingle(this, dt);
+    nights(this, dt); reign(this, dt); for (const p of [...this.people]) this.stepPerson(p, dt); mingle(this, dt);
   }
   farmStep(b) { const s = b.grow <= 0.02 ? 0 : b.grow < 0.35 ? 1 : b.grow < 0.8 ? 2 : 3; if (s !== b.stage && !b.fire) this.setStage(b, s); }
   eat(p, day) {
@@ -373,8 +374,8 @@ export class Village {
   stepPerson(p, dt) {
     if (p.band) return;
     const G = this.game, hour = G.sunHour, W = this.w, air = G.weather;
-    if (p.cheer > 0) p.cheer -= dt; if (p.hand) return tick(this, p, dt);
-    const danger = G.danger(this), feast = G.feast && !danger && this.food > this.pop * 2, bed = rest(this, p, hour), called = this.fires > 0 && !this.isChild(p) && (p.dept === 'fire' || p.id % 3 === 0), night = (feast && p.shift !== 'night') || called || this.crime?.who === p.id ? false : bed.home, soaked = air.rain > 0.42 && !feast && (this.isChild(p) || this.ageOf(p) > 60), seek = night || danger || (soaked && !!p.home);
+    if (p.cheer > 0) p.cheer -= dt; if (p.hand) return tick(this, p, dt); if (this.march && marching(this, p, dt)) return;
+    const danger = G.danger(this), feast = G.feast && !danger && this.food > this.pop * 2, bed = rest(this, p, hour), called = this.fires > 0 && !this.isChild(p) && (p.dept === 'fire' || p.id % 3 === 0), night = (feast && p.shift !== 'night') || (this.march && !danger && !p.hidden && !this.isChild(p) && (this.march.by.has(p.id) || p.id % 3)) || called || this.crime?.who === p.id ? false : bed.home, soaked = air.rain > 0.42 && !feast && (this.isChild(p) || this.ageOf(p) > 60), seek = night || danger || (soaked && !!p.home);
     if (p.hidden) { if (!seek && !this.building(p.home)?.fire) { p.hidden = false; p.asleep = false; p.path = null; p.task = !called && !danger && (hour < 9 || p.shift === 'night') && p.id % 3 ? { k: 'idle', t: 1.7, act: 'yawn' } : null; p.thought = p.task ? 'Good morning' : p.thought; p.wait = 0; } else { p.asleep = night && bed.sleep; if (p.asleep) p.thought = ''; return; } }
     p.moving = false; p.act = null; p.in = 0; p.asleep = false;
     if (p.path) {
@@ -416,6 +417,7 @@ export class Village {
     if (this.game.fires.length && !this.isChild(p)) { const f = this.game.fires.find((q) => q.v === this.id); if (f && set({ k: 'douse', t: 1.2, act: 'pour', fire: f, face: [f.x, f.z] }, f.x, f.z, f.b ? 6 : 3)) { if (p.dept === 'fire' && this.age > 4) p.task.act = 'hose'; p.thought = p.dept === 'fire' ? 'Stand back! We have it' : 'Water! Bring water!'; return true; } }
     const G = this.game, air = G.weather, kid = this.isChild(p), duty = p.order && (this.led || p.order.you) && !kid && (hour < 19.5 || p.order.k === 'follow'); if (duty && obey(this, p, set)) return true;
     const go = (b, t, thought, k = 'idle') => { if (!b?.done || b.fire || !this.plansOf(b).room) return false; const d = this.plansOf(b).door; if (!set({ k, t, act: 'think', in: b.id }, b.x + d[0], b.z + d[1], 1)) return false; p.thought = thought; return true; }, at = (role) => { const L = this.buildings.filter((b) => b.role === role && b.done && !b.fire); return L.length ? L[p.id % L.length] : null; };
+    if (this.rite && (!duty || !p.order) && celebrate(this, p, hour, set)) return true; if (!kid && !duty && audience(this, p, hour, go)) return true;
     if (!kid && (!duty || !p.order) && !(G.feast && p.id % 3) && serve(this, p, hour, set, go, at)) return true;
     if ((!duty || !p.order) && !G.feast && !this.rally && custom(this, p, hour, set)) return true;
     if (!duty || !p.order) {
@@ -512,7 +514,7 @@ export class Village {
 
   // ---- saving
   save() {
-    const { game, fx, rng, deadEnds, noRoom, shore, paving, trucks, autos, hold, feet, net, ...o } = this; const d = structuredClone({ ...o, mindBusy: false, people: this.people.map((p) => ({ ...p, hand: null, path: null, task: null, wait: 0, homing: false })), buildings: this.buildings.map(({ ops, ...b }) => b) }); d.rs = rng.s; return d;
+    const { game, fx, rng, deadEnds, noRoom, shore, paving, trucks, autos, hold, feet, net, march, ...o } = this; const d = structuredClone({ ...o, mindBusy: false, people: this.people.map((p) => ({ ...p, hand: null, part: null, path: null, task: null, wait: 0, homing: false })), buildings: this.buildings.map(({ ops, ...b }) => b) }); d.rs = rng.s; return d;
   }
   static load(game, d) { const v = new Village(game, d); const { rs, ...o } = d; Object.assign(v, o); if (d.arms === undefined) { v.arms = Math.max(0, v.age * 2); v.gov = RULES[v.age][0]; } v.rng.s = rs; v.effects(); for (const b of v.buildings) if (!b.done) v.plan(b); return v; }
 }

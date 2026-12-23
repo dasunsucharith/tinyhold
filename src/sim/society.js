@@ -1,6 +1,7 @@
 // Who looks after everybody else: when people sleep and who is up at night, the crews of a town (watch, fire, health,
 // streets, letters), and how a tribe or a kingdom is ordered from its leader down to its children.
 import { BLOCKED } from '../world/world.js';
+import { attendCourt, called, staff, nightly } from './royal.js';
 import { CREWS, TITLES, WORKING } from './ranks.js';
 
 const j = (id, n) => { const q = Math.sin(id * 12.9898 + n * 78.233) * 43758.5453; return q - Math.floor(q); };
@@ -22,16 +23,16 @@ export const onDuty = (p, hour) => (p.shift === 'night' ? within(hour, 19, 6.6) 
 
 // ---- who is who
 export function calling(v, p) {
-  if (v.isChild(p)) return 'Child'; if (p.id === v.lead) return v.title(); if (p.dept) return CREWS[p.dept].name[v.age]; if (p.tier === 1) return TITLES[v.age]; const w = WORKING[p.job]?.[v.age] ?? 'Villager'; return p.shift === 'night' ? `${w}, night shift` : w;
+  if (v.isChild(p)) return 'Child'; if (p.id === v.lead) return v.title(); if (p.dept === 'court') return called(v, p); if (p.dept) return CREWS[p.dept].name[v.age]; if (p.tier === 1) return TITLES[v.age]; const w = WORKING[p.job]?.[v.age] ?? 'Villager'; return p.shift === 'night' ? `${w}, night shift` : w;
 }
 // Hand out crews, shifts and standing. Runs with the sharing of work, every few seconds.
 export function allot(v) {
   const all = v.people.filter((p) => !v.isChild(p) && !p.band), n = all.length, own = (p) => (v.led || p.order?.you) && p.order?.job;
   for (const p of all) { if (p.dept && (own(p) || v.age < CREWS[p.dept].min || p.id === v.lead)) p.dept = null; if (!p.dept && p.job === 'serve') p.job = 'food'; }
   for (const k in CREWS) {
-    const C = CREWS[k], mine = all.filter((p) => p.dept === k), want = v.age < C.min || n < C.from ? 0 : Math.max(1, Math.round(n / C.per)); while (mine.length > want) { const p = mine.pop(); p.dept = null; p.job = 'food'; }
+    const C = CREWS[k], mine = all.filter((p) => p.dept === k), want = k === 'court' ? staff(v, n) : v.age < C.min || n < C.from ? 0 : Math.max(1, Math.round(n / C.per)); while (mine.length > want) { const p = mine.pop(); p.dept = null; p.job = 'food'; }
     if (mine.length < want) { const free = all.filter((p) => !p.dept && !own(p) && !p.hand && p.id !== v.lead && v.ageOf(p) < 60 && !v.heads?.includes(p.id)).sort((p, q) => j(p.id, C.per) - j(q.id, C.per)); while (mine.length < want && free.length) { const p = free.pop(); p.dept = k; p.task = null; mine.push(p); } }
-    mine.sort((p, q) => p.id - q.id).forEach((p, i) => { p.job = 'serve'; p.shift = C.night && (i % 2 === (k === 'police' ? 0 : 1)) ? 'night' : ''; });
+    mine.sort((p, q) => p.id - q.id).forEach((p, i) => { p.job = 'serve'; if (k === 'court') { p.post = i; p.shift = nightly(i) ? 'night' : ''; return; } p.shift = C.night && (i % 2 === (k === 'police' ? 0 : 1)) ? 'night' : ''; });
   }
   const mill = v.age > 3 && v.buildings.some((b) => (b.role === 'craft' || b.role === 'power') && b.done); for (const p of all) if (!p.dept) p.shift = mill && n > 16 && p.id !== v.lead && !p.order && p.id % 15 === 4 && v.ageOf(p) < 50 ? 'night' : '';
   // the council: the leader's grown family where power is inherited, then the oldest heads, or the best known ones
@@ -75,6 +76,7 @@ export function serve(v, p, hour, set, go, at) {
   const r = v.rng, say = (...L) => { p.thought = r.pick(L); return true; }, night = p.shift === 'night', e = v.age; if (p.penance > v.game.day) return spot(v, p, set, { k: 'idle', t: 5, act: 'sweep' }) && say('Never again', 'I said I was sorry', 'One more street');
   if (v.crime?.who === p.id) return steal(v, p, set); p.duty = !!p.dept && onDuty(p, hour); if (!p.dept) { if (p.shift !== 'night' || !onDuty(p, hour)) return false; return go(at(p.id % 2 ? 'craft' : 'power') ?? at('craft'), 14 + r.next() * 10, r.pick(['The night shift is quiet', 'Tea at two', 'Home when the sun is up'])); }
   if (!p.duty) return false;
+  if (p.dept === 'court') return attendCourt(v, p, hour, set, go);
   if (p.dept === 'police') { if (v.crime && chase(v, p, set)) return true; if (r.chance(night ? 0.12 : 0.24) && go(at('police') ?? at('guard'), 7 + r.next() * 6, r.pick(['Writing it all down', 'Warm feet for a minute']))) return true; return spot(v, p, set, { k: 'idle', t: 2 + r.next() * 2.5, act: r.chance(0.2) ? 'salute' : 'watch' }) && say(...(night ? ['All is well', 'Sleep, everyone. I am here', 'Only a cat', 'A light still on, at this hour?'] : ['Good day to you', 'Mind how you go', 'Quiet, the way I like it'])); }
   if (p.dept === 'health') {
     const q = v.people.filter((o) => o !== p && !o.band && o.hp < 0.66 && !(o.nursed > v.game.time)).sort((a, b) => a.hp - b.hp)[0]; if (q) { q.nursed = v.game.time + 30; const b = v.building(q.home), ok = q.hidden && b ? go(b, 6, `Rest now, ${q.name}`, 'heal') : set({ k: 'heal', t: 3.5, act: 'tend', face: [Math.floor(q.x), Math.floor(q.z)] }, Math.floor(q.x), Math.floor(q.z), 1); if (ok) { p.task.who = q.id; p.thought = `Rest now, ${q.name}`; return true; } }

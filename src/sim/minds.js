@@ -16,6 +16,7 @@ export function localDecide(v) {
       case 'learn': s = o.have === 0 ? 6.5 : v.pop / o.have > 26 ? 4 : 0; break;
       case 'guard': s = o.have === 0 ? 3.5 + (v.scars.fire ? 3 : 0) : v.pop / o.have > 45 ? 2 : 0; break;
       case 'hall': s = o.have === 0 && v.pop > 11 ? 4.4 : 0; break;
+      case 'court': s = o.have === 0 && v.pop > 13 && !v.buildings.some((b) => b.role === 'wonder' && !b.done) ? 4.3 : 0; break;
       case 'clinic': s = v.pop < 16 ? 0 : o.have === 0 ? 3.6 : v.pop / o.have > 80 ? 1.6 : 0; break;
       case 'police': s = v.pop < 20 ? 0 : o.have === 0 ? (v.unrest > 40 ? 4.4 : 3.2) : v.pop / o.have > 90 ? 1.5 : 0; break;
       case 'trade': s = o.have === 0 ? 4 : v.pop / o.have > 40 ? 2 : 0; break;

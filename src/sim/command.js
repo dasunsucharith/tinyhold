@@ -2,12 +2,13 @@
 // It only adds choices. While nobody commands (`v.led` is off) the council decides everything, as it always has.
 import { flies, strike as bombers, STRIKECOST } from './sorties.js';
 import { labelOf } from './nations.js';
+import { crownland } from './royal.js';
 import { BLOCKED } from '../world/world.js';
 import { AGES, ROLES, TECH } from './ages.js';
 import { ARMS } from './history.js';
 import { findPath } from './path.js';
 
-export const MOST = { home: 34, farm: 9, store: 3, craft: 3, learn: 4, hall: 1, clinic: 2, police: 2, guard: 3, trade: 3, park: 4, green: 3, power: 2, wonder: 9 };
+export const MOST = { home: 34, farm: 9, store: 3, craft: 3, learn: 4, hall: 1, court: 1, clinic: 2, police: 2, guard: 3, trade: 3, park: 4, green: 3, power: 2, wonder: 9 };
 export const WORKS = { food: 'Farm', wood: 'Cut wood', stone: 'Dig stone', build: 'Build', learn: 'Study', guard: 'Keep watch' };
 const REACH = 95, ARMIES = 3;
 
@@ -19,6 +20,7 @@ export function menu(v) {
     if (R.tech && !v.has(R.tech)) why = `Study ${TECH[R.tech].name.toLowerCase()} first`;
     else if (role === 'wonder' && v.buildings.some((b) => b.wage === v.age)) why = 'You already have this one';
     else if (role === 'wonder' && v.openTechs().length > 1) why = 'Study almost everything in this age first';
+    else if (role === 'court' && !crownland(v)) why = 'Only a chief, a king, a queen or an emperor needs one';
     else if (have >= MOST[role]) why = 'You have as many as the village needs';
     else if (v.wood < cost.wood || v.stone < cost.stone) why = `Needs ${cost.wood} wood and ${cost.stone} stone`;
     o.push({ role, label, cost, have, why });
@@ -28,7 +30,7 @@ export function menu(v) {
 export function plot(v, role, x, z, rot = null) {
   const R = ROLES[role], dx = v.x - x, dz = v.z - z; rot ??= Math.abs(dz) > Math.abs(dx) ? (dz > 0 ? 0 : 2) : dx > 0 ? 1 : 3;
   const w = rot % 2 ? R.d : R.w, d = rot % 2 ? R.w : R.d, s = { x: Math.round(x) - (w >> 1), z: Math.round(z) - (d >> 1), w, d, rot, why: '' };
-  if (Math.hypot(dx, dz) > REACH) s.why = 'Too far from the village'; else if (v.siteOk(s.x, s.z, w, d, role === 'wonder' ? 12 : 7) === null) s.why = 'The ground must be dry, free and fairly level'; return s;
+  if (Math.hypot(dx, dz) > REACH) s.why = 'Too far from the village'; else if (v.siteOk(s.x, s.z, w, d, role === 'wonder' || role === 'court' ? 12 : 7) === null) s.why = 'The ground must be dry, free and fairly level'; return s;
 }
 export function place(v, role, x, z, rot) {
   const m = menu(v).find((o) => o.role === role); if (!m || m.why) return m?.why || 'Not in this age'; const s = plot(v, role, x, z, rot); if (s.why) return s.why;

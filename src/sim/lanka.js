@@ -9,12 +9,12 @@ export function turned(p, cx, cz, pts, sides = 24) {
 export function stupa(p, cx, y, cz, r, o = {}) {
   p.shape('stupa', { cx, y, cz, r, ...o }, () => { for (let k = 0; k < r * 1.4; k++) p.disc0(cx, y + k, cz, k < r * 0.42 ? r : r * Math.sqrt(Math.max(0.05, 1 - ((k - r * 0.42) / r) ** 2)), B.WHITE, true); for (let k = Math.round(r * 1.4); k < r * 2.8; k++) p.set(cx, y + k, cz, k > r * 2.2 ? B.GOLD : B.WHITE); });
 }
-const kandyan = (p, x0, z0, x1, z1, y, o = {}) => p.shape('kandyan', { x0, z0, x1, z1, y, id: B.TERRA, ...o }, () => p.hip0(x0, z0, x1, z1, y, o.id ?? B.TERRA));
-const pillar = (p, x, z, y, h, id = B.TIMBER, r = 0.2) => p.shape('pole', { x, y, z, h, r0: r + 0.04, r1: r, id }, () => p.box(x, y, z, x, y + h - 1, z, id));
-const flags = (p, a, b, n = 9) => p.shape('pennants', { a, b, n }, () => { p.set(Math.round(a[0]), Math.round(a[1]) - 1, Math.round(a[2]), B.CLOTH); });
+export const kandyan = (p, x0, z0, x1, z1, y, o = {}) => p.shape('kandyan', { x0, z0, x1, z1, y, id: B.TERRA, ...o }, () => p.hip0(x0, z0, x1, z1, y, o.id ?? B.TERRA));
+export const pillar = (p, x, z, y, h, id = B.TIMBER, r = 0.2) => p.shape('pole', { x, y, z, h, r0: r + 0.04, r1: r, id }, () => p.box(x, y, z, x, y + h - 1, z, id));
+export const flags = (p, a, b, n = 9) => p.shape('pennants', { a, b, n }, () => { p.set(Math.round(a[0]), Math.round(a[1]) - 1, Math.round(a[2]), B.CLOTH); });
 const rock = (p, o) => p.shape('rock', o, () => { for (let y = 0; y < o.h; y++) p.disc0(o.cx, o.y + y, o.cz, o.r * (1 - 0.18 * y / o.h), (y + (y >> 2)) % 3 ? o.id : o.id2, y < o.h - 1); });
 // Half a circle of carved stone at the foot of the steps.
-const moonstone = (p, x, z, r) => turned(p, x, z, [[r, -0.1, B.STONE, 1], [r, 0.06, B.STONE, 1], [r * 0.82, 0.07, B.CONCRETE, 1], [r * 0.62, 0.075, B.STONE, 1], [r * 0.42, 0.08, B.CONCRETE, 1], [0.02, 0.085, B.CONCRETE, 1]], 18);
+export const moonstone = (p, x, z, r) => turned(p, x, z, [[r, -0.1, B.STONE, 1], [r, 0.06, B.STONE, 1], [r * 0.82, 0.07, B.CONCRETE, 1], [r * 0.62, 0.075, B.STONE, 1], [r * 0.42, 0.08, B.CONCRETE, 1], [0.02, 0.085, B.CONCRETE, 1]], 18);
 
 const homes = (p, a, S, r, body) => {
   if (a === 0) { // woven coconut leaves on a frame of sticks
