@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ws: https://openrouter.ai">
-<title>Tinyhold</title></head>
-<body><canvas id="view"></canvas><div id="tags"></div><div id="ui"></div><script type="module" src="/src/main.js"></script></body></html>
+<title>Tinyhold</title>
+<style>html,body{margin:0;background:linear-gradient(#86c5ea,#e9f3ee 62%,#cfd9b8) fixed}#view{opacity:0;transition:opacity .7s}.awake #view{opacity:1}#wait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;font:800 44px Georgia,serif;color:#2c241d}#wait i{width:150px;height:4px;border-radius:2px;background:#2c241d22;overflow:hidden}#wait i:after{content:'';display:block;width:40%;height:100%;border-radius:2px;background:#a9762b;animation:w 1.1s ease-in-out infinite alternate}@keyframes w{to{transform:translateX(150%)}}@media (prefers-reduced-motion:reduce){#wait i:after{animation:none;width:100%}#view{transition:none}}</style></head>
+<body><canvas id="view"></canvas><div id="tags"></div><div id="ui"><div id="wait" role="status" aria-label="Loading"><span>Tinyhold</span><i></i></div></div><script type="module" src="/src/main.js"></script></body></html>

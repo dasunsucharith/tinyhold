@@ -1,6 +1,6 @@
 @import '@fontsource/alegreya/600.css'; @import '@fontsource/alegreya/800.css'; @import '@fontsource/alegreya-sans/400.css'; @import '@fontsource/alegreya-sans/500.css'; @import '@fontsource/alegreya-sans/700.css';
 :root{--ink:#2c241d;--soft:#74675a;--card:#f8f1e2;--line:#dccfb6;--brass:#a9762b;--leaf:#4c7a3a;--red:#a83f2e;--serif:'Alegreya',Georgia,serif;--sans:'Alegreya Sans','Segoe UI',sans-serif}
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#243042;font:500 15px/1.35 var(--sans);color:var(--ink);user-select:none}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font:500 15px/1.35 var(--sans);color:var(--ink);user-select:none}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}#ui{position:fixed;inset:0;pointer-events:none}#ui>*{pointer-events:auto}#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .card{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 0 #cdbd9f,0 10px 28px rgba(20,14,8,.26)}
 button{font:500 14px var(--sans);color:var(--ink);background:#fffaf0;border:1px solid var(--line);border-radius:5px;padding:7px 11px;cursor:pointer}button:hover{background:#fff;border-color:var(--brass)}button:active{transform:translateY(1px)}button.on{background:var(--ink);color:#fff6e2;border-color:var(--ink)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}button:disabled{opacity:.45;cursor:default}

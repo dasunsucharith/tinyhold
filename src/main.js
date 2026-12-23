@@ -7,6 +7,7 @@ import { Actors } from './render/actors.js';
 import { ANIMALS, LANDS, here } from './render/animals.js';
 import { NATIONS } from './sim/nations.js';
 import { U } from './render/materials.js';
+import { baked } from './render/bake.js';
 import { raycast } from './core/ray.js';
 import * as E from './sim/embody.js';
 import { SOLID, isLeaf, isLog } from './world/blocks.js';
@@ -29,7 +30,12 @@ class App {
     // leading: who is chosen, the plot being placed, and where the last order went
     this.did = new Set(); this.base = 'god'; this.squad = []; this.army = 0; this.site = 0; this.rot = null; const flat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
     this.marks = new THREE.InstancedMesh(new THREE.RingGeometry(0.62, 0.82, 28).rotateX(-Math.PI / 2), flat({ color: 0xffe29a, opacity: 0.9, depthTest: false }), 90); this.marks.count = 0; this.marks.frustumCulled = false; this.marks.renderOrder = 8; this.ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), flat({ opacity: 0.34 })); this.door = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), flat({ color: 0xffe29a, opacity: 0.75 })); this.flagged = new THREE.Mesh(this.disc.geometry, flat({ color: 0x9dff8a, opacity: 0, depthTest: false })); this.flagged.renderOrder = 9; for (const m of [this.ghost, this.door, this.flagged]) { m.visible = false; this.stage.scene.add(m); } this.stage.scene.add(this.marks);
-    this.input(); { const wake = () => { removeEventListener('pointerdown', wake); removeEventListener('keydown', wake); this.sound.start(); }; addEventListener('pointerdown', wake); addEventListener('keydown', wake); if (/Electron/.test(navigator.userAgent)) wake(); } this.linkMind(); readSave().then((s) => { this.saved = s; this.ui.title(!!s); }).catch(() => this.ui.title(false)); for (let i = 0; i < 40; i++) this.game.step(STEP); requestAnimationFrame((t) => { this.t0 = t; this.loop(t); });
+    this.input(); { const wake = () => { removeEventListener('pointerdown', wake); removeEventListener('keydown', wake); this.sound.start(); }; addEventListener('pointerdown', wake); addEventListener('keydown', wake); if (/Electron/.test(navigator.userAgent)) wake(); } this.linkMind(); readSave().then((s) => { this.saved = s; this.ui.title(!!s); }).catch(() => this.ui.title(false)); this.wake();
+  }
+  // The menu is up at once. Behind it the textures are painted, the shaders are made ready, and only then does the land fade in.
+  async wake() {
+    const nap = () => new Promise((r) => setTimeout(r)), paint = baked(), hush = (e) => console.warn('Start-up:', e); await nap(); for (let i = 0; i < 40; i++) { this.game.step(STEP); if (i % 8 === 7) await nap(); }
+    await Promise.all([paint.catch(hush), Promise.race([this.stage.warm(this.terrain).catch(hush), new Promise((r) => setTimeout(r, 4000))])]); requestAnimationFrame((t) => { this.t0 = t - 16; this.loop(t); requestAnimationFrame(() => document.body.classList.add('awake')); });
   }
   // ---- sessions
   get playing() { return this.mode === 'god' || this.mode === 'lead'; }

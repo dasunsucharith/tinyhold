@@ -82,6 +82,11 @@ export class Stage {
     const R = this.renderer, a0 = R.getClearAlpha(), c0 = R.getClearColor(new THREE.Color()), fog = this.scene.fog; U.uPlane.value = y - 0.15; const cut = U.uCut.value.w; U.uCut.value.w = 0; R.setClearColor(0, 0); R.setRenderTarget(this.rt); R.clear(); R.render(this.scene, v); R.setRenderTarget(null); R.setClearColor(c0, a0); U.uPlane.value = 0; U.uCut.value.w = cut; for (const o of hid) o.visible = true;
     U.uMirr.value = this.rt.texture; U.uMirM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
   }
+  // Make the shaders ready without holding up the page: the driver builds them side by side.
+  async warm(terrain) {
+    const R = this.renderer, one = new THREE.Group(), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); for (const m of new Set(Object.values(terrain.mats))) { const o = new THREE.Mesh(g, m); o.receiveShadow = true; one.add(o); }
+    this.scene.add(one); const was = R.getRenderTarget(), c = this.camera.layers.mask; this.camera.layers.enableAll(); R.setRenderTarget(this.composer.readBuffer); let wait; try { wait = R.compileAsync(this.scene, this.camera); } finally { R.setRenderTarget(was); this.camera.layers.mask = c; this.scene.remove(one); } await wait; g.dispose();
+  }
   setMotion(m) { this.motionName = m; localStorage.setItem('th.motion', m); }
   render(keep, fast, focus) { this.motion.track(SHUTTER[this.motionName], keep, fast, focus); this.f = (this.f || 0) + 1; if (this.f % 2 === 0 || this.f < 5) this.renderer.shadowMap.needsUpdate = true; this.composer.render(); }
 }

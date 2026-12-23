@@ -23,7 +23,7 @@ Windows versions are on the [Releases page](https://github.com/dasunsucharith/ti
     npm install
     npm run dev        # in a browser at http://localhost:5199
     npm run desktop    # as a desktop app
-    npm run dist       # Windows installer and portable exe, in release/
+    npm run dist       # Windows installer and zip, in release/
     npm run simcheck -- 100 7 brief   # fast-forward 100 minutes of seed 7 without graphics
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/SHIPPING.md](docs/SHIPPING.md).

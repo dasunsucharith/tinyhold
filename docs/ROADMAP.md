@@ -70,6 +70,11 @@ Found while researching how other games and web engines do things. Each goes int
 - **Play:** more small surprises. Players of calm building games love detail that appears by itself around what they place, and creatures that answer when they are touched.
 - **Speed:** thin out far grass evenly, and work out sway only where it can be seen.
 
+## New in 0.23.1
+
+- The game opens much faster. The menu is there almost at once, and the land fades in behind it. Textures are painted by background workers and shaders are made ready without a freeze.
+- The desktop window shows straight away. The one-file version, which unpacked itself at every start, is now a zip: unpack it once and it opens quickly every time.
+
 ## New in 0.23.0
 
 - New people. Men, women, boys, girls and babies have real bodies, faces and hands. They blink, smile and move their mouths when they talk.

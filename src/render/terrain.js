@@ -13,7 +13,7 @@ export class Terrain {
     this.scene = scene; this.world = world; this.group = new THREE.Group(); scene.add(this.group);
     const cut = leafMaterial(); this.mats = { solid: solidMaterial(), leaf: cut, deco: cut, water: waterMaterial() }; this.depth = depthMaterial(); this.leafDepth = depthMaterial(true); this.lod = 0;
     this.active = new Map(); this.queue = []; this.inflight = 0; this.cx = 1e9; this.cz = 1e9; this.r = 0; this.decoDist = 90;
-    const n = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
+    const n = Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4) - 3));
     this.workers = Array.from({ length: n }, () => { const w = new Worker(new URL('../world/mesher.worker.js', import.meta.url), { type: 'module' }); w.busy = 0; w.onmessage = (e) => { w.busy--; this.inflight--; this.receive(e.data); }; return w; });
     const mk = (mat) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.frustumCulled = false; scene.add(m); return m; };
     this.wall = mk(strataMaterial()); this.wall.receiveShadow = true; this.waterWall = mk(waterMaterial(true)); this.waterWall.renderOrder = 2; this.waterWall.layers.set(1);
@@ -38,8 +38,8 @@ export class Terrain {
     const lod = camDist > (this.lod ? 135 : 155) ? 1 : 0; if (lod !== this.lod) { this.lod = lod; for (const c of this.active.values()) c.dirty = true; }
     // hand out work, nearest first
     const jobs = []; for (const [k, [cx, cz]] of this.want) { const c = this.active.get(k); if (!c || (c.dirty && !c.busy)) jobs.push([Math.hypot(cx * CS + 16 - X, cz * CS + 16 - Z) + (c?.mesh ? 0 : 20), cx, cz, k]); }
-    jobs.sort((a, b) => a[0] - b[0]); const t0 = performance.now();
-    for (const [, cx, cz, k] of jobs) { if (this.inflight >= this.workers.length * 2 || performance.now() - t0 > 7) break; const c = this.world.chunk(cx, cz); this.active.set(k, c); this.send(c); }
+    jobs.sort((a, b) => a[0] - b[0]); const t0 = performance.now(), budget = jobs.length > this.want.size * 0.4 ? 24 : 7; // a new land is laid out faster than one that is only being walked over
+    for (const [, cx, cz, k] of jobs) { if (this.inflight >= this.workers.length * 2 || performance.now() - t0 > budget) break; const c = this.world.chunk(cx, cz); this.active.set(k, c); this.send(c); }
     this.loading = jobs.length; this.watch();
     if (this.wallDirty || (this.wallT = (this.wallT || 0) + 1) > 20) { this.wallDirty = false; this.wallT = 0; this.buildWall(); }
     for (const c of this.active.values()) if (c.mesh?.deco) c.mesh.deco.visible = c.shown && camDist < this.decoDist * 2.4;
